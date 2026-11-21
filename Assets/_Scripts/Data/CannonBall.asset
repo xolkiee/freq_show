@@ -15,7 +15,7 @@ MonoBehaviour:
   upgradeName: Cannon Ball
   description: 
   group: 0
-  id: 7
+  id: 9
   baseValue: 1
   valuePerLevel: 1
   maxLevel: 3

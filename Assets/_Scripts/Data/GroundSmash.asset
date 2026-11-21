@@ -15,7 +15,7 @@ MonoBehaviour:
   upgradeName: Ground Smash
   description: 
   group: 2
-  id: 10
+  id: 12
   baseValue: 1
   valuePerLevel: 0
   maxLevel: 3

@@ -15,7 +15,7 @@ MonoBehaviour:
   upgradeName: Shield
   description: 
   group: 2
-  id: 11
+  id: 13
   baseValue: 1
   valuePerLevel: 0
   maxLevel: 3

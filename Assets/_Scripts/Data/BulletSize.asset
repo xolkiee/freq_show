@@ -15,7 +15,7 @@ MonoBehaviour:
   upgradeName: Bullet Size
   description: 
   group: 3
-  id: 12
+  id: 14
   baseValue: 0.3
   valuePerLevel: 0
   maxLevel: 3

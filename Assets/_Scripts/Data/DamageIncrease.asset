@@ -15,7 +15,7 @@ MonoBehaviour:
   upgradeName: Damage Increase
   description: 
   group: 3
-  id: 13
+  id: 15
   baseValue: 1
   valuePerLevel: 0
   maxLevel: 3
