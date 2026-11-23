@@ -68,6 +68,14 @@ PrefabInstance:
       propertyPath: m_Color.r
       value: 0.019886004
       objectReference: {fileID: 0}
+    - target: {fileID: 6606396309665690317, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: m_SortingLayer
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6606396309665690317, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: m_SortingLayerID
+      value: -622719025
+      objectReference: {fileID: 0}
     - target: {fileID: 6943643587255924185, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: maxHealth
       value: 120

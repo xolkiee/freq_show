@@ -25,6 +25,14 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 5340801738856014970, guid: a22d9dd1a6006364b95784d3e48c7391, type: 3}
     - target: {fileID: 5548051642580172227, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5548051642580172227, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5548051642580172227, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
@@ -75,6 +83,14 @@ PrefabInstance:
     - target: {fileID: 6606396309665690317, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: m_Color.r
       value: 0.75479
+      objectReference: {fileID: 0}
+    - target: {fileID: 6606396309665690317, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: m_SortingLayer
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6606396309665690317, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: m_SortingLayerID
+      value: -622719025
       objectReference: {fileID: 0}
     - target: {fileID: 6943643587255924185, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: maxHealth
