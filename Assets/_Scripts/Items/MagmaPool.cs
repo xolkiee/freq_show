@@ -1,17 +1,19 @@
+// MagmaPool.cs
 using UnityEngine;
 using System.Collections.Generic;
 
 public class MagmaPool : MonoBehaviour
 {
     private int damage;
-    private float tickRate = 0.4f; // kaç saniyede bir hasar verecek
+    private float tickRate = 0.4f;
     private float tickTimer = 0f;
     private HashSet<EnemyHealth> enemiesInPool = new HashSet<EnemyHealth>();
 
-    public void Setup(int poolDamage, float duration)
+    public void Setup(int poolDamage, float duration, float sizeMultiplier = 1f)
     {
         damage = poolDamage;
-        Destroy(gameObject, duration); // Belirtilen süre sonunda magmayı temizle
+        if (sizeMultiplier > 0f) transform.localScale *= sizeMultiplier;
+        Destroy(gameObject, duration);
     }
 
     private void Update()
@@ -20,12 +22,16 @@ public class MagmaPool : MonoBehaviour
         if (tickTimer >= tickRate)
         {
             tickTimer = 0f;
-            
-            // Havuzun içindeki tüm düşmanlara periyodik hasar uygula
             enemiesInPool.RemoveWhere(e => e == null || !e.gameObject.activeInHierarchy);
-            foreach (var enemy in enemiesInPool)
+
+            // HATA ÇÖZÜMÜ: HashSet'in kopyası üzerinde dönüyoruz
+            List<EnemyHealth> snapshot = new List<EnemyHealth>(enemiesInPool);
+            foreach (var enemy in snapshot)
             {
-                enemy.TakeDamage(damage);
+                if (enemy != null && enemy.gameObject.activeInHierarchy)
+                {
+                    enemy.TakeDamage(damage);
+                }
             }
         }
     }

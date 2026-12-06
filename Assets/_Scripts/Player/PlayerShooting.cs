@@ -1,31 +1,33 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem; 
+using UnityEngine.InputSystem;
 
 public class PlayerShooting : MonoBehaviour
 {
     [Header("Silah Ayarları")]
     public GameObject bulletPrefab;
     public Transform firePoint;
+    public int baseDamage = 10;
     public float fireRate = 0.15f;
+    public float multiShotSpreadAngle = 12f;
     private float nextFireTime;
 
     [Header("Havuz (Pool) Ayarları")]
-    public int poolSize = 50;
+    public int poolSize = 60;
     private List<GameObject> bulletPool;
 
     private PlayerController playerController;
-    private PlayerUpgradeManager upgradeManager; // YENİ EKLENDİ
+    private PlayerUpgradeManager upgradeManager;
     private bool isShooting;
 
     [Header("Pasif Statlar")]
     public int extraDamage = 0;
-    public float bulletSizeMultiplier = 1f; // 1f = Standart %100 boyut
+    public float bulletSizeMultiplier = 1f;
 
     void Start()
     {
         playerController = GetComponent<PlayerController>();
-        upgradeManager = GetComponent<PlayerUpgradeManager>(); // YENİ EKLENDİ
+        upgradeManager = GetComponent<PlayerUpgradeManager>();
         InitializePool();
     }
 
@@ -35,7 +37,7 @@ public class PlayerShooting : MonoBehaviour
         for (int i = 0; i < poolSize; i++)
         {
             GameObject obj = Instantiate(bulletPrefab);
-            obj.SetActive(false); 
+            obj.SetActive(false);
             bulletPool.Add(obj);
         }
     }
@@ -54,26 +56,43 @@ public class PlayerShooting : MonoBehaviour
         }
     }
 
-   void Shoot()
+    void Shoot()
     {
-        GameObject bullet = GetPooledBullet();
+        int pierceCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.PiercingBullet);
+        int ricochetCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.RicochetBullet);
+        int extraBullets = (int)upgradeManager.GetUpgradeValue(UpgradeID.MultiShot);
 
-        if (bullet != null)
+        UpgradeLevelData cannonData = upgradeManager.GetUpgradeLevelData(UpgradeID.Cannonball);
+        UpgradeLevelData shrapnelData = upgradeManager.GetUpgradeLevelData(UpgradeID.Shrapnel);
+        UpgradeLevelData magmaData = upgradeManager.GetUpgradeLevelData(UpgradeID.MagmaPool);
+        UpgradeLevelData lightningData = upgradeManager.GetUpgradeLevelData(UpgradeID.LightningArc);
+
+        int totalBullets = 1 + extraBullets;
+        float startAngle = -((totalBullets - 1) * multiShotSpreadAngle) / 2f;
+
+        for (int i = 0; i < totalBullets; i++)
         {
+            GameObject bullet = GetPooledBullet();
+            if (bullet == null) continue;
+
+            float currentAngle = startAngle + (i * multiShotSpreadAngle);
+            Vector2 fireDirection = Quaternion.Euler(0, 0, currentAngle) * transform.up;
+
             bullet.transform.position = firePoint.position;
-            Vector2 fireDirection = transform.up;
-
-            // Yetenek seviyelerini hafızadan çekiyoruz
-            int pierceCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.PiercingBullet);
-            int ricochetCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.RicochetBullet);
-            int cannonballLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.Cannonball);
-            int shrapnelLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.Shrapnel);
-            int magmaLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.MagmaPool);
-
             bullet.SetActive(true);
-            
-            // Mermiye tüm yetenek verilerini gönderiyoruz
-           bullet.GetComponent<Bullet>().Fire(fireDirection, pierceCount, ricochetCount, cannonballLevel, shrapnelLevel, magmaLevel, false, extraDamage, bulletSizeMultiplier);
+
+            bullet.GetComponent<Bullet>().Fire(
+                fireDirection,
+                pierceCount,
+                ricochetCount,
+                cannonData,
+                shrapnelData,
+                magmaData,
+                lightningData,
+                false,
+                baseDamage + extraDamage,
+                bulletSizeMultiplier
+            );
         }
     }
 
@@ -83,6 +102,10 @@ public class PlayerShooting : MonoBehaviour
         {
             if (!bulletPool[i].activeInHierarchy) return bulletPool[i];
         }
-        return null; 
+
+        GameObject extraObj = Instantiate(bulletPrefab);
+        extraObj.SetActive(false);
+        bulletPool.Add(extraObj);
+        return extraObj;
     }
 }

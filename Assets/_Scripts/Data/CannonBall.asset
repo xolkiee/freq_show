@@ -16,6 +16,24 @@ MonoBehaviour:
   description: 
   group: 0
   id: 9
-  baseValue: 1
-  valuePerLevel: 1
-  maxLevel: 3
+  mutuallyExclusiveWith:
+  - {fileID: 11400000, guid: 0a171f0aa12a1754dac9528a1704a3fc, type: 2}
+  levels:
+  - primaryValue: 12
+    secondaryValue: 0
+    extraCount: 0
+    sizeMultiplier: 1.15
+    speedMultiplier: 0.78
+    knockbackForce: 10
+  - primaryValue: 24
+    secondaryValue: 0
+    extraCount: 0
+    sizeMultiplier: 1.28
+    speedMultiplier: 0.72
+    knockbackForce: 15
+  - primaryValue: 40
+    secondaryValue: 0
+    extraCount: 0
+    sizeMultiplier: 1.4
+    speedMultiplier: 0.65
+    knockbackForce: 22

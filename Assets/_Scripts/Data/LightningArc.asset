@@ -16,6 +16,23 @@ MonoBehaviour:
   description: 
   group: 1
   id: 6
-  baseValue: 1
-  valuePerLevel: 0
-  maxLevel: 3
+  mutuallyExclusiveWith: []
+  levels:
+  - primaryValue: 8
+    secondaryValue: 4
+    extraCount: 2
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 14
+    secondaryValue: 5.5
+    extraCount: 3
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 22
+    secondaryValue: 7
+    extraCount: 5
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
