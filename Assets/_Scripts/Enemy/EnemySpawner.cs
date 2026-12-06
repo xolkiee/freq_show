@@ -1,19 +1,35 @@
+using System.Collections.Generic;
 using UnityEngine;
+
+[System.Serializable]
+public class EnemySpawnOption
+{
+    public string name;
+    public GameObject prefab;
+    [Range(1, 100)]
+    public int spawnWeight = 50;
+
+    [Header("Toplu Doğma (Sürü) Miktarı")]
+    public int minGroupCount = 1;
+    public int maxGroupCount = 1;
+}
 
 public class EnemySpawner : MonoBehaviour
 {
+    [Header("Çoklu Düşman Listesi")]
+    public List<EnemySpawnOption> enemyTypes = new List<EnemySpawnOption>();
+
     [Header("Temel Üretim Ayarları")]
-    public GameObject enemyPrefab;
-    public float baseSpawnInterval = 2f;
-    public float minSpawnInterval = 0.3f;
+    public float baseSpawnInterval = 2.5f;
+    public float minSpawnInterval = 0.5f;
     public float spawnOffset = 2f;
+    public float groupSpreadRadius = 1.5f; // Sürü üyelerinin birbirinden ne kadar dağınık doğacağı
 
     [Header("Zorluk (Escalating Chaos) Ayarları")]
     public float difficultyIncreaseTimer = 10f;
     public float decreaseAmount = 0.15f;
 
     [Header("FFT (Müzik) Bağlantısı")]
-    [Tooltip("Sub-bass şiddetine göre bu çarpan düşer, süre kısalır ve oyun hızlanır.")]
     public float fftMultiplier = 1f;
 
     private float nextSpawnTime;
@@ -22,7 +38,6 @@ public class EnemySpawner : MonoBehaviour
 
     void OnEnable()
     {
-        // FURKAN'IN RADYOSUNA BAĞLANTI:
         GameEvents.OnKickHit += HandleKickSpawn;
         GameEvents.OnSubIntensity += AdjustMultiplier;
     }
@@ -42,17 +57,14 @@ public class EnemySpawner : MonoBehaviour
 
     void Update()
     {
-        // YENİ: Eğer oyun oynanış durumunda değilse zamanlayıcıları ve üretimi durdur
         if (GameManager.Instance == null || GameManager.Instance.currentState != GameManager.GameState.Playing) return;
 
-        // 1. DİNAMİK ZORLUK (Zamanla kendiliğinden hızlanma)
         if (Time.time >= nextDifficultyIncrease)
         {
             IncreaseDifficulty();
             nextDifficultyIncrease = Time.time + difficultyIncreaseTimer;
         }
 
-        // 2. TEMEL ÜRETİM (Müzik dursa bile oyun boş kalmasın diye baseline)
         if (Time.time >= nextSpawnTime)
         {
             SpawnEnemyOutsideCamera();
@@ -60,7 +72,6 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
-    // YENİ: Lobideyken veya Level Up ekranındayken Kick vursa bile düşman doğmasını engelleyen güvenlik duvarı
     private void HandleKickSpawn()
     {
         if (GameManager.Instance != null && GameManager.Instance.currentState == GameManager.GameState.Playing)
@@ -69,10 +80,8 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
-    // FFT KANCASI 1: Sub-bass şiddeti arttıkça çarpan küçülür (0.2'ye kadar düşebilir)
     private void AdjustMultiplier(float intensity)
     {
-        // Intensity 0 ile 100 arası geliyor (örneğin 20 şiddetinde vurduysa çarpan 0.8 olur)
         fftMultiplier = Mathf.Clamp(1f - (intensity / 100f), 0.2f, 1f);
     }
 
@@ -85,32 +94,68 @@ public class EnemySpawner : MonoBehaviour
         }
     }
 
-    // FFT KANCASI 2: Üretim hızını belirleyen nihai matematik
     public float GetCurrentSpawnInterval()
     {
         float finalInterval = baseSpawnInterval * fftMultiplier;
-        return Mathf.Max(finalInterval, 0.05f);
+        return Mathf.Max(finalInterval, 0.1f);
+    }
+
+    EnemySpawnOption GetWeightedRandomOption()
+    {
+        if (enemyTypes == null || enemyTypes.Count == 0) return null;
+
+        int totalWeight = 0;
+        foreach (var enemy in enemyTypes)
+        {
+            if (enemy.prefab != null)
+                totalWeight += enemy.spawnWeight;
+        }
+
+        if (totalWeight <= 0) return null;
+
+        int randomRoll = Random.Range(0, totalWeight);
+        int cumulative = 0;
+
+        foreach (var enemy in enemyTypes)
+        {
+            if (enemy.prefab == null) continue;
+            cumulative += enemy.spawnWeight;
+            if (randomRoll < cumulative)
+            {
+                return enemy;
+            }
+        }
+
+        return null;
     }
 
     void SpawnEnemyOutsideCamera()
     {
         if (mainCam == null) return;
 
+        EnemySpawnOption selected = GetWeightedRandomOption();
+        if (selected == null || selected.prefab == null) return;
+
         float camHeight = mainCam.orthographicSize;
         float camWidth = camHeight * mainCam.aspect;
         Vector2 camPos = mainCam.transform.position;
 
         int edge = Random.Range(0, 4);
-        Vector2 spawnPosition = Vector2.zero;
+        Vector2 baseSpawnPos = Vector2.zero;
 
         switch (edge)
         {
-            case 0: spawnPosition = new Vector2(Random.Range(camPos.x - camWidth, camPos.x + camWidth), camPos.y + camHeight + spawnOffset); break;
-            case 1: spawnPosition = new Vector2(Random.Range(camPos.x - camWidth, camPos.x + camWidth), camPos.y - camHeight - spawnOffset); break;
-            case 2: spawnPosition = new Vector2(camPos.x + camWidth + spawnOffset, Random.Range(camPos.y - camHeight, camPos.y + camHeight)); break;
-            case 3: spawnPosition = new Vector2(camPos.x - camWidth - spawnOffset, Random.Range(camPos.y - camHeight, camPos.y + camHeight)); break;
+            case 0: baseSpawnPos = new Vector2(Random.Range(camPos.x - camWidth, camPos.x + camWidth), camPos.y + camHeight + spawnOffset); break;
+            case 1: baseSpawnPos = new Vector2(Random.Range(camPos.x - camWidth, camPos.x + camWidth), camPos.y - camHeight - spawnOffset); break;
+            case 2: baseSpawnPos = new Vector2(camPos.x + camWidth + spawnOffset, Random.Range(camPos.y - camHeight, camPos.y + camHeight)); break;
+            case 3: baseSpawnPos = new Vector2(camPos.x - camWidth - spawnOffset, Random.Range(camPos.y - camHeight, camPos.y + camHeight)); break;
         }
 
-        Instantiate(enemyPrefab, spawnPosition, Quaternion.identity);
+        int count = Random.Range(selected.minGroupCount, selected.maxGroupCount + 1);
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 scatter = (count > 1) ? Random.insideUnitCircle * groupSpreadRadius : Vector2.zero;
+            Instantiate(selected.prefab, baseSpawnPos + scatter, Quaternion.identity);
+        }
     }
 }

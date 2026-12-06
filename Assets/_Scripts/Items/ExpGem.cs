@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class ExpGem : MonoBehaviour
 {
-    public int expValue = 10;
+    public int expValue = 1;
     
     [Header("Mıknatıs Ayarları")]
     public float magnetRadius = 3f;  // Taşın oyuncuyu fark etme mesafesi
