@@ -1612,10 +1612,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 31f29232b17e40f4da091440cc6a795e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemyPrefab: {fileID: 2172488294482382104, guid: 6c99c41402ee05045afd5f9b74281114, type: 3}
+  enemyTypes:
+  - name: Spawmer
+    prefab: {fileID: 2172488294482382104, guid: 14e7fd8d15a89724bacd899bd064413c, type: 3}
+    spawnWeight: 30
+    minGroupCount: 5
+    maxGroupCount: 8
+  - name: Ranged
+    prefab: {fileID: 2172488294482382104, guid: 6c99c41402ee05045afd5f9b74281114, type: 3}
+    spawnWeight: 50
+    minGroupCount: 1
+    maxGroupCount: 1
+  - name: Charger
+    prefab: {fileID: 2172488294482382104, guid: 6a83a57cde3d52e4bbd51f1013b487ca, type: 3}
+    spawnWeight: 20
+    minGroupCount: 1
+    maxGroupCount: 1
   baseSpawnInterval: 2
   minSpawnInterval: 0.3
   spawnOffset: 2
+  groupSpreadRadius: 1.5
   difficultyIncreaseTimer: 7
   decreaseAmount: 0.15
   fftMultiplier: 1
