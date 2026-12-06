@@ -2,11 +2,19 @@ using UnityEngine;
 
 public class EnemyHealth : MonoBehaviour
 {
+    [Header("Can Ayarları")]
     public int maxHealth = 3;
     private int currentHealth;
 
-    // YENİ: Düşmanın yere bırakacağı taşın şablonu
-    public GameObject expGemPrefab; 
+    [Header("EXP Düşürme Ayarları")]
+    [Tooltip("Bu düşmana özel hazırlanan EXP taşı prefab'ını sürükle")]
+    public GameObject expGemPrefab;
+
+    [Range(0f, 1f)]
+    [Tooltip("0 = hiç düşmez, 0.35 = %35 ihtimalle düşer, 1 = kesin düşer")]
+    public float expDropChance = 0.5f;
+
+    private bool isDead = false;
 
     void Start()
     {
@@ -15,8 +23,10 @@ public class EnemyHealth : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
+        if (isDead) return;
+
         currentHealth -= damage;
-        
+
         if (currentHealth <= 0)
         {
             Die();
@@ -25,12 +35,13 @@ public class EnemyHealth : MonoBehaviour
 
     void Die()
     {
-        // YENİ: Ölmeden hemen önce kendi bulunduğu kordinata EXP taşını yarat!
-        if (expGemPrefab != null)
+        isDead = true;
+
+        if (expGemPrefab != null && Random.value <= expDropChance)
         {
             Instantiate(expGemPrefab, transform.position, Quaternion.identity);
         }
 
-        Destroy(gameObject); 
+        Destroy(gameObject);
     }
 }
