@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem; // Yeni Input Sistemi kütüphanesi
+using UnityEngine.InputSystem;
 
 public class PlayerController : MonoBehaviour
 {
@@ -18,19 +18,26 @@ public class PlayerController : MonoBehaviour
 
     [Header("Nişan (Aim) Ayarları")]
     private Vector2 aimInput;
-    private bool isGamepad; // Oyuncu Gamepad mi yoksa Fare mi kullanıyor?
+    private bool isGamepad;
 
     [Header("Yetenek (Upgrade) Ayarları")]
-    public GameObject fireTrailPrefab; // Yere bırakılacak ateşin prefabı
+    public GameObject fireTrailPrefab;
     public GameObject cuttingWindPrefab;
-    private PlayerUpgradeManager upgradeManager; // Karakterin hafızası
+    private PlayerUpgradeManager upgradeManager;
+
+    [Header("Kalkan (Shield) Ayarları")]
+    [Tooltip("Kalkanın çevredeki düşman mermilerini temizleme yarıçapı")]
+    public float shieldRadius = 1.8f;
+    [Tooltip("İsteğe bağlı: Kalkan aktifken görünecek çocuk obje (ör. halka/aura)")]
+    public GameObject shieldVisualObj;
+    private float shieldActiveTimer = 0f;
+    private UpgradeLevelData currentShieldData;
+    private HashSet<EnemyAI> shieldedEnemiesThisActivation = new HashSet<EnemyAI>();
 
     [Header("Bileşenler")]
     private Rigidbody2D rb;
     private Camera mainCamera;
-    private PlayerInput playerInput; // Hangi cihazı kullandığımızı anlamak için
-
-    // --- Orijinal katman hafızası ---
+    private PlayerInput playerInput;
     private int originalLayer;
 
     void Start()
@@ -38,34 +45,103 @@ public class PlayerController : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         mainCamera = Camera.main;
         playerInput = GetComponent<PlayerInput>();
-        upgradeManager = GetComponent<PlayerUpgradeManager>(); // Hafızayı bul
-
-        // Oyun başladığında oyuncunun varsayılan fizik katmanını kaydet
+        upgradeManager = GetComponent<PlayerUpgradeManager>();
         originalLayer = gameObject.layer;
+
+        if (shieldVisualObj != null)
+        {
+            shieldVisualObj.SetActive(false);
+        }
     }
 
     void Update()
     {
-        // O anki oyuncunun Gamepad kullanıp kullanmadığını algıla
         isGamepad = playerInput.currentControlScheme == "Gamepad";
-
-        // Dash bekleme süresini (Cooldown) say
         if (dashTimer > 0) dashTimer -= Time.deltaTime;
+
+        UpdateActiveShield();
+    }
+
+    private void UpdateActiveShield()
+    {
+        if (shieldActiveTimer > 0f)
+        {
+            shieldActiveTimer -= Time.deltaTime;
+            ClearNearbyEnemyBullets();
+
+            if (currentShieldData != null && (currentShieldData.primaryValue > 0f || currentShieldData.knockbackForce > 0f))
+            {
+                ApplyShieldEffectsToNearbyEnemies(currentShieldData);
+            }
+
+            if (shieldActiveTimer <= 0f)
+            {
+                shieldActiveTimer = 0f;
+                currentShieldData = null;
+                shieldedEnemiesThisActivation.Clear();
+
+                if (shieldVisualObj != null)
+                {
+                    shieldVisualObj.SetActive(false);
+                }
+            }
+        }
+    }
+
+    private void ClearNearbyEnemyBullets()
+    {
+        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, shieldRadius);
+
+        foreach (Collider2D col in hits)
+        {
+            if (col == null) continue;
+
+            if (col.gameObject.CompareTag("EnemyBullet"))
+            {
+                // Havuz/mermi scriptinde Deactivate varsa çağır, sonra objeyi pasifleştir (Destroy etmez)
+                col.gameObject.SendMessage("Deactivate", SendMessageOptions.DontRequireReceiver);
+                col.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    private void ApplyShieldEffectsToNearbyEnemies(UpgradeLevelData shieldData)
+    {
+        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, shieldRadius);
+
+        foreach (Collider2D col in hits)
+        {
+            if (col == null || !col.gameObject.CompareTag("Enemy")) continue;
+
+            EnemyAI enemyAI = col.GetComponent<EnemyAI>();
+            if (enemyAI != null && !shieldedEnemiesThisActivation.Contains(enemyAI))
+            {
+                shieldedEnemiesThisActivation.Add(enemyAI);
+
+                if (shieldData.primaryValue > 0f)
+                {
+                    EnemyHealth health = col.GetComponent<EnemyHealth>();
+                    if (health != null) health.TakeDamage((int)shieldData.primaryValue);
+                }
+
+                if (shieldData.knockbackForce > 0f)
+                {
+                    Vector2 pushDir = (col.transform.position - transform.position).normalized;
+                    enemyAI.ApplyKnockback(pushDir * shieldData.knockbackForce, 0.2f);
+                }
+            }
+        }
     }
 
     void FixedUpdate()
     {
-        // Dash atarken fizik motoruna müdahale etmiyoruz
         if (isDashing) return;
 
-        // 1. HAREKET UYGULAMA (Input sistemi WASD ve Analog çubuğu otomatik normalize eder)
         rb.velocity = moveInput * moveSpeed;
 
-        // 2. NİŞAN ALMA UYGULAMA (Twin-Stick Mantığı)
         if (isGamepad)
         {
-            // GAMEPAD: Sağ analog çubuğun itildiği yöne dön
-            if (aimInput.sqrMagnitude > 0.01f) // Çubuk bırakıldığında karakterin açısının sıfırlanmasını önler
+            if (aimInput.sqrMagnitude > 0.01f)
             {
                 float aimAngle = Mathf.Atan2(aimInput.y, aimInput.x) * Mathf.Rad2Deg - 90f;
                 rb.rotation = aimAngle;
@@ -73,7 +149,6 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            // KLAVYE/FARE: Ekranda farenin bulunduğu dünya koordinatına doğru dön
             Vector2 mouseWorldPosition = mainCamera.ScreenToWorldPoint(aimInput);
             Vector2 aimDirection = mouseWorldPosition - rb.position;
             float aimAngle = Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg - 90f;
@@ -81,24 +156,16 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // =================================================================
-    // YENİ INPUT SİSTEMİ MESAJLARI (Player Input "Send Messages" modunda bunları tetikler)
-    // =================================================================
-
-    // Sol Analog (Gamepad) veya WASD (Klavye)
     void OnMove(InputValue value)
     {
-        // Dash atarken bile parmağını çektiğini (veya yön değiştirdiğini) arka planda hafızaya almalıyız!
         moveInput = value.Get<Vector2>();
     }
 
-    // Sağ Analog (Gamepad) veya Fare Pozisyonu
     void OnAim(InputValue value)
     {
         aimInput = value.Get<Vector2>();
     }
 
-    // Space (Klavye) veya B/Daire (Gamepad)
     void OnDash(InputValue value)
     {
         if (value.isPressed && dashTimer <= 0 && !isDashing)
@@ -107,99 +174,91 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // Sol Tık (Fare) veya Right Bumper [RB] (Gamepad)
-
-    // =================================================================
-
-    // Dodge (Dash) Mekaniğini yöneten asenkron fonksiyon
     private IEnumerator DashRoutine()
     {
-        isDashing = true; // Hareketi ve yeni inputları kilitler
-        dashTimer = dashCooldown; // Cooldown'ı başlatır
-
-        // --- I-FRAME BAŞLANGICI: Karakteri mermilerin içinden geçeceği hayalet katmana al ---
+        isDashing = true;
+        dashTimer = dashCooldown;
         gameObject.layer = LayerMask.NameToLayer("PlayerDodge");
-        
-        // Dash yönü belirleme
-        Vector2 dashDir;
-        if (moveInput != Vector2.zero)
-            dashDir = moveInput.normalized;
-        else
-            dashDir = transform.up;
 
+        Vector2 dashDir = moveInput != Vector2.zero ? moveInput.normalized : (Vector2)transform.up;
         rb.velocity = dashDir * dashSpeed;
 
-        
-        // KALKAN KONTROLÜ
-        int shieldLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.Shield);
-        if (shieldLevel > 0)
+        UpgradeLevelData fireDashData = upgradeManager.GetUpgradeLevelData(UpgradeID.FireDash);
+        UpgradeLevelData cuttingWindData = upgradeManager.GetUpgradeLevelData(UpgradeID.CuttingWind);
+        UpgradeLevelData smashData = upgradeManager.GetUpgradeLevelData(UpgradeID.GroundSmash);
+        UpgradeLevelData shieldData = upgradeManager.GetUpgradeLevelData(UpgradeID.Shield);
+
+        // Dash atıldığında Shield yeteneği varsa süreyi başlat / yenile
+        if (shieldData != null)
         {
-            Debug.Log("Kalkan Koruması Aktif!");
+            currentShieldData = shieldData;
+            shieldActiveTimer = shieldData.secondaryValue > 0f ? shieldData.secondaryValue : 2f;
+            shieldedEnemiesThisActivation.Clear();
+
+            if (shieldVisualObj != null)
+            {
+                shieldVisualObj.SetActive(true);
+            }
         }
 
-        //  DASH SIRASINDA YERE ATEŞ BIRAKMA DÖNGÜSÜ
-        int cuttingWindLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.CuttingWind);
-        HashSet<EnemyHealth> damagedEnemies = new HashSet<EnemyHealth>(); // Aynı düşmana 60 kere hasar vurmayı önler
-        // Hafızadan FireDash yeteneğinin değerini çekiyoruz. (Yoksa 0 döner).
-        float fireDashLifeTime = upgradeManager.GetUpgradeValue(UpgradeID.FireDash);
-        
+        HashSet<EnemyHealth> damagedEnemies = new HashSet<EnemyHealth>();
+
         float timePassed = 0f;
-        float fireSpawnInterval = 0.1f; // Ne sıklıkla ateş bırakılacak 
+        float fireSpawnInterval = 0.1f;
         float nextFireSpawnTime = 0f;
 
-        // Dash süresi boyunca her frame'de çalışacak bir While döngüsü kuruyoruz
         while (timePassed < dashDuration)
         {
-            // Eğer karakterde FireDash yeteneği varsa ve ateş bırakma süresi geldiyse
-            if (fireDashLifeTime > 0 && timePassed >= nextFireSpawnTime)
+            if (fireDashData != null && fireTrailPrefab != null && timePassed >= nextFireSpawnTime)
             {
-                // Yere bir ateş prefabı kopyala
                 GameObject fire = Instantiate(fireTrailPrefab, transform.position, Quaternion.identity);
-                // Ateşin hasarını ayarla ve ne kadar süre kalacağını belirle
-                fire.GetComponent<FireTrail>().Setup(2, fireDashLifeTime);
-                
+                float trailSize = fireDashData.sizeMultiplier > 0f ? fireDashData.sizeMultiplier : 1f;
+                fire.GetComponent<FireTrail>().Setup(
+                    (int)fireDashData.primaryValue,
+                    fireDashData.secondaryValue,
+                    trailSize
+                );
                 nextFireSpawnTime += fireSpawnInterval;
             }
-            if (cuttingWindLevel > 0)
+
+            if (cuttingWindData != null)
             {
-                // Karakterin etrafındaki 1 birimlik yarıçapı tara (İçinden geçtiğimiz düşmanlar)
-                Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, 1f);
+                float windRadius = cuttingWindData.secondaryValue > 0f ? cuttingWindData.secondaryValue : 1f;
+                int windDamage = (int)cuttingWindData.primaryValue;
+
+                Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, windRadius);
                 foreach (Collider2D hit in hits)
                 {
                     if (hit.CompareTag("Enemy"))
                     {
                         EnemyHealth enemy = hit.GetComponent<EnemyHealth>();
-                        // Eğer düşman varsa ve bu dash sırasında henüz hasar almadıysa
                         if (enemy != null && !damagedEnemies.Contains(enemy))
                         {
-                            enemy.TakeDamage(cuttingWindLevel * 5); // Dash hasarı
-                            damagedEnemies.Add(enemy); // Listeye ekle ki bir daha vurmasın
-                            Debug.Log($"<color=cyan>KESİCİ RÜZGAR: {hit.gameObject.name} içinden geçildi ve kesildi!</color>");
+                            enemy.TakeDamage(windDamage);
+                            damagedEnemies.Add(enemy);
                         }
                     }
                 }
             }
+
             timePassed += Time.deltaTime;
-            yield return null; // Bir sonraki frame'i bekle
+            yield return null;
         }
 
-        // YERE VURMA (GROUND SMASH) KONTROLÜ
-        int smashLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.GroundSmash);
-        if (smashLevel > 0)
+        if (smashData != null)
         {
-            PerformGroundSmash(smashLevel);
+            PerformGroundSmash(smashData);
         }
 
-        // --- I-FRAME BİTİŞİ: Karakteri orijinal (vurulabilir) katmanına geri döndür ---
         gameObject.layer = originalLayer;
-
-        isDashing = false; // Kilitleri aç
+        isDashing = false;
     }
-    // Dash bittiğinde alandaki düşmanlara vurur ve savurur
-    private void PerformGroundSmash(int smashLevel)
+
+    private void PerformGroundSmash(UpgradeLevelData smashData)
     {
-        float radius = 2.5f + (smashLevel * 0.5f);
-        int smashDamage = smashLevel * 2; 
+        float radius = smashData.secondaryValue;
+        int smashDamage = (int)smashData.primaryValue;
+        float knockback = smashData.knockbackForce;
 
         Collider2D[] hitEnemies = Physics2D.OverlapCircleAll(transform.position, radius);
 
@@ -211,39 +270,10 @@ public class PlayerController : MonoBehaviour
                 if (health != null) health.TakeDamage(smashDamage);
 
                 EnemyAI enemyAI = col.GetComponent<EnemyAI>();
-                if (enemyAI != null)
+                if (enemyAI != null && knockback > 0f)
                 {
                     Vector2 pushDirection = (col.transform.position - transform.position).normalized;
-                    // Düşmanı geriye savurma hızını veriyoruz
-                    enemyAI.ApplyKnockback(pushDirection * 15f, 0.25f);
-                }
-            }
-        }
-        Debug.Log($"Yere Vurma Gerçekleşti! Seviye: {smashLevel}");
-    }
-    private void OnTriggerEnter2D(Collider2D collision)
-    {
-        // Sadece Dash atarken ve Kalkan yeteneği varsa çalışır
-        if (isDashing && upgradeManager != null)
-        {
-            int shieldLevel = (int)upgradeManager.GetUpgradeValue(UpgradeID.Shield);
-
-            if (shieldLevel > 0)
-            {
-                // Düşman mermisine çarparsa mermiyi sil
-                if (collision.CompareTag("EnemyBullet"))
-                {
-                    Destroy(collision.gameObject);
-                }
-                // Düşmana çarparsa düşmanı fırlat
-                else if (collision.CompareTag("Enemy"))
-                {
-                    EnemyAI enemyAI = collision.GetComponent<EnemyAI>();
-                    if (enemyAI != null)
-                    {
-                        Vector2 pushDir = (collision.transform.position - transform.position).normalized;
-                        enemyAI.ApplyKnockback(pushDir * 15f, 0.2f);
-                    }
+                    enemyAI.ApplyKnockback(pushDirection * knockback, 0.25f);
                 }
             }
         }

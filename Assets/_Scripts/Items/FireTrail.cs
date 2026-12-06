@@ -1,16 +1,17 @@
+// FireTrail.cs
 using UnityEngine;
 using System.Collections.Generic;
 
 public class FireTrail : MonoBehaviour
 {
-    private int damage; 
+    private int damage;
     private List<GameObject> burnedEnemies = new List<GameObject>();
 
-    // YENİ: Setup artık hem hasarı hem de ekranda kalma süresini (lifeTime) alıyor
-    public void Setup(int burnDamage, float lifeTime)
+    public void Setup(int burnDamage, float lifeTime, float sizeMultiplier = 1f)
     {
         damage = burnDamage;
-        Destroy(gameObject, lifeTime); // Kendini dışarıdan gelen süreye göre yok et
+        if (sizeMultiplier > 0f) transform.localScale *= sizeMultiplier;
+        Destroy(gameObject, lifeTime);
     }
 
     void OnTriggerEnter2D(Collider2D col)
@@ -23,7 +24,7 @@ public class FireTrail : MonoBehaviour
                 if (enemy != null)
                 {
                     enemy.TakeDamage(damage);
-                    burnedEnemies.Add(col.gameObject); 
+                    burnedEnemies.Add(col.gameObject);
                 }
             }
         }

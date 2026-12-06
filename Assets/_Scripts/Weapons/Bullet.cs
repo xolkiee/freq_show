@@ -4,49 +4,67 @@ public class Bullet : MonoBehaviour
 {
     public float baseSpeed = 20f;
     public float lifeTime = 2f;
+    public GameObject magmaPoolPrefab;
 
     private Rigidbody2D rb;
-    private Vector3 originalScale; // Prefabın Unity Inspector'daki orijinal boyutu
+    private Vector3 originalScale;
 
     private int currentPierceCount;
     private int currentRicochetCount;
-    private int currentCannonballLevel;
-    private int currentShrapnelLevel;
-    private int currentExtraDamage;
-    private float currentSizeMultiplier = 1f;
-    private int currentMagmaLevel;
-    public GameObject magmaPoolPrefab;
+    private int currentDamage;
+    private float currentSpeed;
+
+    private UpgradeLevelData currentCannonData;
+    private UpgradeLevelData currentShrapnelData;
+    private UpgradeLevelData currentMagmaData;
+    private UpgradeLevelData currentLightningData;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
-        originalScale = transform.localScale; // Unity'de ayarladığın Scale'i hafızaya al
+        originalScale = transform.localScale;
     }
 
-    public void Fire(Vector2 direction, int pierceCount, int ricochetCount, int cannonLevel, int shrapnelLevel, int magmaLevel, bool isShrapnel = false, int extraDamage = 0, float sizeMultiplier = 1f)
+    public void Fire(
+        Vector2 direction,
+        int pierceCount,
+        int ricochetCount,
+        UpgradeLevelData cannonData,
+        UpgradeLevelData shrapnelData,
+        UpgradeLevelData magmaData,
+        UpgradeLevelData lightningData,
+        bool isShrapnel = false,
+        int bulletDamage = 10,
+        float sizeMultiplier = 1f)
     {
         currentPierceCount = pierceCount;
         currentRicochetCount = ricochetCount;
-        currentCannonballLevel = cannonLevel;
-        currentShrapnelLevel = shrapnelLevel;
-        currentMagmaLevel = magmaLevel;
-        currentExtraDamage = extraDamage;
-        currentSizeMultiplier = sizeMultiplier;
+        currentCannonData = cannonData;
+        currentShrapnelData = shrapnelData;
+        currentMagmaData = magmaData;
+        currentLightningData = lightningData;
+        currentDamage = bulletDamage;
 
-        float actualSpeed = currentCannonballLevel > 0 ? baseSpeed * 0.5f : baseSpeed;
+        // Hız hesabı
+        float speedMult = (currentCannonData != null && currentCannonData.speedMultiplier > 0f)
+            ? currentCannonData.speedMultiplier
+            : 1f;
+        currentSpeed = baseSpeed * speedMult;
 
-        // Prefabın kendi originalScale değerini baz alarak boyutlandırıyoruz
+        // Boyut hesabı
         if (isShrapnel)
         {
-            transform.localScale = originalScale * 0.5f * currentSizeMultiplier;
+            transform.localScale = originalScale * sizeMultiplier;
         }
         else
         {
-            float cannonMultiplier = currentCannonballLevel > 0 ? 1.5f : 1f;
-            transform.localScale = originalScale * cannonMultiplier * currentSizeMultiplier;
+            float cannonSizeMult = (currentCannonData != null && currentCannonData.sizeMultiplier > 0f)
+                ? currentCannonData.sizeMultiplier
+                : 1f;
+            transform.localScale = originalScale * cannonSizeMult * sizeMultiplier;
         }
 
-        rb.velocity = direction * actualSpeed;
+        rb.velocity = direction * currentSpeed;
         transform.up = direction;
 
         Invoke("Deactivate", lifeTime);
@@ -64,30 +82,21 @@ public class Bullet : MonoBehaviour
             EnemyHealth enemy = hitInfo.GetComponent<EnemyHealth>();
             if (enemy != null)
             {
-                // Gülle ekstra hasar verebilir (örneğin seviye başına +1 hasar)
-                int damage = currentCannonballLevel > 0 ? 1 + currentCannonballLevel : 1;
-                int totalDamage = damage + currentExtraDamage;
-                enemy.TakeDamage(totalDamage);
+                int cannonBonus = currentCannonData != null ? (int)currentCannonData.primaryValue : 0;
+                enemy.TakeDamage(currentDamage + cannonBonus);
             }
 
-            // YILDIRIM ARKI KONTROLÜ
-            PlayerUpgradeManager um = FindObjectOfType<PlayerUpgradeManager>();
-            if (um != null)
+            if (currentLightningData != null)
             {
-                int arcLevel = (int)um.GetUpgradeValue(UpgradeID.LightningArc);
-                if (arcLevel > 0)
-                {
-                    TriggerLightningArc(hitInfo.transform, arcLevel);
-                }
+                TriggerLightningArc(hitInfo.transform, currentLightningData);
             }
 
-            // GÜLLE İTME (KNOCKBACK) MANTIĞI
-            if (currentCannonballLevel > 0)
+            if (currentCannonData != null && currentCannonData.knockbackForce > 0f)
             {
                 EnemyAI enemyAI = hitInfo.GetComponent<EnemyAI>();
                 if (enemyAI != null)
                 {
-                    Vector2 knockbackVelocity = rb.velocity.normalized * (currentCannonballLevel * 10f);
+                    Vector2 knockbackVelocity = rb.velocity.normalized * currentCannonData.knockbackForce;
                     enemyAI.ApplyKnockback(knockbackVelocity, 0.2f);
                 }
             }
@@ -100,14 +109,17 @@ public class Bullet : MonoBehaviour
         }
     }
 
-    // Merminin çarpma sonrası karar mekanizması
     void ProcessImpact(Vector3 impactPosition)
     {
-        if (currentMagmaLevel > 0 && magmaPoolPrefab != null)
+        if (currentMagmaData != null && magmaPoolPrefab != null)
         {
             GameObject pool = Instantiate(magmaPoolPrefab, impactPosition, Quaternion.identity);
-            pool.GetComponent<MagmaPool>().Setup(currentMagmaLevel, 3f + currentMagmaLevel);
-            Debug.Log($"Magma Test -> Seviye: {currentMagmaLevel}, Prefab Var mı?: {magmaPoolPrefab != null}");
+            float poolSize = currentMagmaData.sizeMultiplier > 0f ? currentMagmaData.sizeMultiplier : 1f;
+            pool.GetComponent<MagmaPool>().Setup(
+                (int)currentMagmaData.primaryValue,
+                currentMagmaData.secondaryValue,
+                poolSize
+            );
         }
 
         if (currentPierceCount > 0)
@@ -120,7 +132,7 @@ public class Bullet : MonoBehaviour
         }
         else
         {
-            if (currentShrapnelLevel > 0)
+            if (currentShrapnelData != null)
             {
                 ExplodeIntoShrapnel();
             }
@@ -128,25 +140,27 @@ public class Bullet : MonoBehaviour
         }
     }
 
-    // ŞARAPNEL MANTIĞI: Etrafa küçük mermiler saç
     void ExplodeIntoShrapnel()
     {
-        int shrapnelCount = currentShrapnelLevel * 3;
+        int shrapnelCount = Mathf.Max(1, currentShrapnelData.extraCount);
+        float damageRatio = currentShrapnelData.secondaryValue > 0f ? currentShrapnelData.secondaryValue : 0.5f;
+        float shrapnelSize = currentShrapnelData.sizeMultiplier > 0f ? currentShrapnelData.sizeMultiplier : 0.5f;
+        int shrapnelDamage = Mathf.Max(1, Mathf.RoundToInt(currentDamage * damageRatio));
+
         float angleStep = 360f / shrapnelCount;
 
         for (int i = 0; i < shrapnelCount; i++)
         {
             float angle = i * angleStep;
             Vector2 dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
-
             Vector3 spawnPos = transform.position + (Vector3)(dir * 0.5f);
 
             GameObject shrapnel = Instantiate(gameObject, spawnPos, Quaternion.identity);
             Bullet shrapnelBullet = shrapnel.GetComponent<Bullet>();
 
-            shrapnelBullet.originalScale = originalScale; // Şarapnelin ana merminin o anki büyümüş halini baz almaması için
+            shrapnelBullet.originalScale = originalScale;
             shrapnelBullet.baseSpeed = baseSpeed * 0.8f;
-            shrapnelBullet.Fire(dir, 0, 0, 0, 0, 0, true, 0, 1f);
+            shrapnelBullet.Fire(dir, 0, 0, null, null, null, null, true, shrapnelDamage, shrapnelSize);
         }
     }
 
@@ -161,7 +175,6 @@ public class Bullet : MonoBehaviour
         foreach (GameObject enemy in enemies)
         {
             float distance = Vector2.Distance(currentPos, enemy.transform.position);
-
             if (distance < minDistance && distance > 0.1f)
             {
                 minDistance = distance;
@@ -172,7 +185,7 @@ public class Bullet : MonoBehaviour
         if (closestEnemy != null)
         {
             Vector2 newDirection = (closestEnemy.transform.position - currentPos).normalized;
-            rb.velocity = newDirection * (currentCannonballLevel > 0 ? baseSpeed * 0.5f : baseSpeed);
+            rb.velocity = newDirection * currentSpeed;
             transform.up = newDirection;
 
             CancelInvoke("Deactivate");
@@ -180,16 +193,16 @@ public class Bullet : MonoBehaviour
         }
         else
         {
-            if (currentShrapnelLevel > 0) ExplodeIntoShrapnel();
+            if (currentShrapnelData != null) ExplodeIntoShrapnel();
             Deactivate();
         }
     }
 
-    void TriggerLightningArc(Transform hitEnemyTransform, int arcLevel)
+    void TriggerLightningArc(Transform hitEnemyTransform, UpgradeLevelData arcData)
     {
-        float chainRadius = 4f + arcLevel;
-        int maxChainTargets = arcLevel * 2;
-        int arcDamage = arcLevel;
+        float chainRadius = arcData.secondaryValue;
+        int maxChainTargets = arcData.extraCount;
+        int arcDamage = (int)arcData.primaryValue;
 
         Collider2D[] nearbyEnemies = Physics2D.OverlapCircleAll(hitEnemyTransform.position, chainRadius);
         int chainedCount = 0;
@@ -205,8 +218,6 @@ public class Bullet : MonoBehaviour
                 {
                     enemy.TakeDamage(arcDamage);
                     chainedCount++;
-
-                    Debug.Log($"<color=yellow>ŞİMŞEK ARKI: Elektrik {hitEnemyTransform.name} üzerinden {col.gameObject.name} isimli düşmana sıçradı!</color>");
                     Debug.DrawLine(hitEnemyTransform.position, col.transform.position, Color.yellow, 0.25f);
                 }
             }

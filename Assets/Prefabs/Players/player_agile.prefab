@@ -17,6 +17,10 @@ PrefabInstance:
       value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: dashCooldown
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: fireTrailPrefab
       value: 
       objectReference: {fileID: 2195425509710279918, guid: 18e24cb7fda1c6c4ebd247e4099b1c4c, type: 3}
@@ -94,11 +98,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6943643587255924185, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: maxHealth
-      value: 100
+      value: 80
       objectReference: {fileID: 0}
     - target: {fileID: 6943643587255924185, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: currentHealth
-      value: 100
+      value: 80
       objectReference: {fileID: 0}
     - target: {fileID: 7303670311014047545, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: m_NotificationBehavior
@@ -222,7 +226,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: fireRate
-      value: 0.1
+      value: 0.14
+      objectReference: {fileID: 0}
+    - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: baseDamage
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: multiShotSpreadAngle
+      value: 10
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -255,16 +267,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3484e3a8208183f4e94204663ee92d90, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  maxSkillSlots: 6
   availableUpgrades:
-  - {fileID: 11400000, guid: 000cb6ef5b3f95f409179e9151375782, type: 2}
-  - {fileID: 11400000, guid: 3236d2069a663444aa37dc688818a4e6, type: 2}
-  - {fileID: 11400000, guid: d13690c7e99bbfc468415f37960f4740, type: 2}
-  - {fileID: 11400000, guid: cd82b596cab32114fbc0711704959e98, type: 2}
+  - {fileID: 11400000, guid: ea80e66f7d8aa1343a4b5dd855943925, type: 2}
   - {fileID: 11400000, guid: 711f9130ae5009a47bd78deae3521285, type: 2}
+  - {fileID: 11400000, guid: d13690c7e99bbfc468415f37960f4740, type: 2}
+  - {fileID: 11400000, guid: f05336631ee710145b23c24f2a5ca307, type: 2}
   - {fileID: 11400000, guid: 132fb56670422dc4084fa802973e1b52, type: 2}
   - {fileID: 11400000, guid: 16c433db77bdf224e8d58df145b4368d, type: 2}
-  - {fileID: 11400000, guid: ea80e66f7d8aa1343a4b5dd855943925, type: 2}
-  otherUpgrades: []
+  - {fileID: 11400000, guid: 3236d2069a663444aa37dc688818a4e6, type: 2}
+  - {fileID: 11400000, guid: 000cb6ef5b3f95f409179e9151375782, type: 2}
+  - {fileID: 11400000, guid: cd82b596cab32114fbc0711704959e98, type: 2}
+  - {fileID: 11400000, guid: dae805ece8e420b4baf8a1df2934af92, type: 2}
+  activeUpgrades: []
 --- !u!114 &522558264584438115
 MonoBehaviour:
   m_ObjectHideFlags: 0

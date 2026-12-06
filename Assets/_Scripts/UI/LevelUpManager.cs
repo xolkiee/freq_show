@@ -152,8 +152,8 @@ public class LevelUpManager : MonoBehaviour
         {
             if (upgrade == null) continue;
 
-            int currentLvl = manager.GetUpgradeLevel(upgrade.id);
-            if (currentLvl < upgrade.maxLevel)
+            // Artık hem maxLevel, hem 6 slot limiti, hem de kilitli çiftler burada kontrol ediliyor
+            if (manager.CanSelectUpgrade(upgrade))
             {
                 validPool.Add(upgrade);
             }
@@ -225,7 +225,7 @@ public class LevelUpManager : MonoBehaviour
         }
     }
 
-    void CheckReady()
+    void CheckReady()   
     {
         if (activePlayerCount <= 1)
         {
