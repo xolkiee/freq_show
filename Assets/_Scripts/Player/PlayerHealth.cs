@@ -1,5 +1,5 @@
 using UnityEngine;
-using UnityEngine.InputSystem; // playerIndex için Input sistemi kütüphanesi eklendi
+using UnityEngine.InputSystem;
 
 public class PlayerHealth : MonoBehaviour
 {
@@ -9,6 +9,7 @@ public class PlayerHealth : MonoBehaviour
     [HideInInspector]
     public int myPlayerIndex; // 0 = Player 1, 1 = Player 2
 
+    private bool isDead = false;
     private PlayerController playerController;
 
     void Start()
@@ -16,34 +17,28 @@ public class PlayerHealth : MonoBehaviour
         currentHealth = maxHealth;
         playerController = GetComponent<PlayerController>();
 
-        // OYUNCUNUN KÝMLÝÐÝNÝ TESPÝT ET (P1 mi P2 mi?)
         PlayerInput pi = GetComponent<PlayerInput>();
         if (pi != null)
         {
             myPlayerIndex = pi.playerIndex;
         }
 
-        // UI'a "Ben doðdum, caným ful" mesajýný kendi kimliðimle yolla
         GameEvents.TriggerHealthChanged(myPlayerIndex, currentHealth, maxHealth);
     }
 
-    // Mermi doðrudan bu fonksiyonu çaðýracak (Radyo dinlemesini sildik)
-    // NOT: Public yapmak zorundayýz ki mermi dýþarýdan ulaþabilsin
     public void TakeDamage(int damageAmount)
     {
+        if (isDead) return;
+
         if (playerController != null && playerController.isDashing)
         {
             Debug.Log($"Player {myPlayerIndex + 1} Dodge attý, hasardan kaçýnýldý! Kamera sallanmayacak.");
             return;
         }
 
-        // --- EÐER BURAYA GELEBÝLDÝYSEK DASH ATMIYORUZ DEMEKTÝR ---
         currentHealth -= damageAmount;
 
-        // KAMERAYA ONAY VER: Kendi kimliðini de gönder
         GameEvents.TriggerPlayerDamaged(myPlayerIndex, damageAmount);
-
-        // UI (CAN BARI) GÜNCELLE: "Benim (P1/P2) caným deðiþti" diye anons et
         GameEvents.TriggerHealthChanged(myPlayerIndex, currentHealth, maxHealth);
 
         if (currentHealth <= 0)
@@ -55,16 +50,45 @@ public class PlayerHealth : MonoBehaviour
 
     private void Die()
     {
-        Debug.Log($"Player {myPlayerIndex + 1} Öldü! Game Over.");
+        if (isDead) return;
+        isDead = true;
+
+        Debug.Log($"Player {myPlayerIndex + 1} Öldü!");
         GameEvents.TriggerPlayerDied(myPlayerIndex);
 
-        // --- ÝÞTE EKSÝK OLAN KRÝTÝK BAÐLANTI ---
+        // 1. Görseli kapat (Alt objelerdeki sprite'lar dahil)
+        foreach (var sr in GetComponentsInChildren<SpriteRenderer>())
+        {
+            sr.enabled = false;
+        }
+
+        // 2. Çarpýþmalarý kapat (Düþmanlar ve mermiler artýk vuramasýn)
+        foreach (var col in GetComponentsInChildren<Collider2D>())
+        {
+            col.enabled = false;
+        }
+
+        // 3. Fiziði ve hareketi durdur
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            rb.simulated = false;
+        }
+
+        if (playerController != null)
+        {
+            playerController.enabled = false;
+        }
+
+        // NOT: Eðer ateþ etme ayrý bir scriptteyse (örneðin PlayerShooting), onu da burada kapatabilirsin:
+        // var shooting = GetComponent<PlayerShooting>();
+        // if (shooting != null) shooting.enabled = false;
+
+        // 4. GameManager'a bildir (PlayerInput ve MultiplayerEventSystem açýk kaldýðý için Game Over UI çalýþacak)
         if (GameManager.Instance != null)
         {
             GameManager.Instance.PlayerDied();
         }
-
-        // Karakteri yok etmeyelim, sadece görünmez yapalým
-        gameObject.SetActive(false);
     }
 }

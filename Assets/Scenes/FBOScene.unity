@@ -749,6 +749,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   arenaSpawnPoint: {fileID: 113050054}
+  arenaBounds: {fileID: 0}
   lobbyObject: {fileID: 0}
   arenaObject: {fileID: 0}
 --- !u!58 &584464097
@@ -1250,8 +1251,7 @@ MonoBehaviour:
   maxZoom: 13
   zoomLimiter: 10
   enableBounds: 1
-  minBounds: {x: -32, y: -32}
-  maxBounds: {x: 32, y: 32}
+  currentBounds: {fileID: 0}
   screenPadding: 0.5
 --- !u!81 &815974771
 AudioListener:
@@ -1455,6 +1455,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   currentState: 0
   gameOverUI: {fileID: 1188003447}
+  restartButtonObj: {fileID: 0}
 --- !u!4 &957621020
 Transform:
   m_ObjectHideFlags: 0

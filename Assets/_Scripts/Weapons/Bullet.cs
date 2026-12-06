@@ -2,12 +2,13 @@ using UnityEngine;
 
 public class Bullet : MonoBehaviour
 {
-    public float baseSpeed = 20f; 
-    public float lifeTime = 2f; 
-    
+    public float baseSpeed = 20f;
+    public float lifeTime = 2f;
+
     private Rigidbody2D rb;
-    
-    private int currentPierceCount; 
+    private Vector3 originalScale; // Prefabın Unity Inspector'daki orijinal boyutu
+
+    private int currentPierceCount;
     private int currentRicochetCount;
     private int currentCannonballLevel;
     private int currentShrapnelLevel;
@@ -19,39 +20,41 @@ public class Bullet : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        originalScale = transform.localScale; // Unity'de ayarladığın Scale'i hafızaya al
     }
 
-    public void Fire(Vector2 direction, int pierceCount, int ricochetCount, int cannonLevel, int shrapnelLevel,int magmaLevel, bool isShrapnel = false, int extraDamage = 0, float sizeMultiplier = 1f)
+    public void Fire(Vector2 direction, int pierceCount, int ricochetCount, int cannonLevel, int shrapnelLevel, int magmaLevel, bool isShrapnel = false, int extraDamage = 0, float sizeMultiplier = 1f)
     {
-        currentPierceCount = pierceCount; 
-        currentRicochetCount = ricochetCount; 
+        currentPierceCount = pierceCount;
+        currentRicochetCount = ricochetCount;
         currentCannonballLevel = cannonLevel;
         currentShrapnelLevel = shrapnelLevel;
         currentMagmaLevel = magmaLevel;
         currentExtraDamage = extraDamage;
         currentSizeMultiplier = sizeMultiplier;
-        
+
         float actualSpeed = currentCannonballLevel > 0 ? baseSpeed * 0.5f : baseSpeed;
-        
-        // Mermi boyutunu çarpanla hesaplıyoruz
+
+        // Prefabın kendi originalScale değerini baz alarak boyutlandırıyoruz
         if (isShrapnel)
         {
-            transform.localScale = new Vector3(0.5f, 0.5f, 1f) * currentSizeMultiplier;
+            transform.localScale = originalScale * 0.5f * currentSizeMultiplier;
         }
         else
         {
-            Vector3 baseScale = currentCannonballLevel > 0 ? new Vector3(1.5f, 1.5f, 1f) : new Vector3(1f, 1f, 1f);
-            transform.localScale = baseScale * currentSizeMultiplier;
+            float cannonMultiplier = currentCannonballLevel > 0 ? 1.5f : 1f;
+            transform.localScale = originalScale * cannonMultiplier * currentSizeMultiplier;
         }
 
         rb.velocity = direction * actualSpeed;
-        transform.up = direction; 
-        
-        Invoke("Deactivate", lifeTime); 
+        transform.up = direction;
+
+        Invoke("Deactivate", lifeTime);
     }
+
     void Deactivate()
     {
-        gameObject.SetActive(false); 
+        gameObject.SetActive(false);
     }
 
     void OnTriggerEnter2D(Collider2D hitInfo)
@@ -64,9 +67,10 @@ public class Bullet : MonoBehaviour
                 // Gülle ekstra hasar verebilir (örneğin seviye başına +1 hasar)
                 int damage = currentCannonballLevel > 0 ? 1 + currentCannonballLevel : 1;
                 int totalDamage = damage + currentExtraDamage;
-                enemy.TakeDamage(totalDamage); 
+                enemy.TakeDamage(totalDamage);
             }
-                // YILDIRIM ARKI KONTROLÜ
+
+            // YILDIRIM ARKI KONTROLÜ
             PlayerUpgradeManager um = FindObjectOfType<PlayerUpgradeManager>();
             if (um != null)
             {
@@ -77,20 +81,17 @@ public class Bullet : MonoBehaviour
                 }
             }
 
-          // GÜLLE İTME (KNOCKBACK) MANTIĞI
+            // GÜLLE İTME (KNOCKBACK) MANTIĞI
             if (currentCannonballLevel > 0)
             {
                 EnemyAI enemyAI = hitInfo.GetComponent<EnemyAI>();
                 if (enemyAI != null)
                 {
-                    // Artık kuvvet değil, doğrudan geriye fırlama HIZI (Velocity) veriyoruz.
-                    // 15f çok tok bir itme hissi verir, istersen artırıp azaltabilirsin.
                     Vector2 knockbackVelocity = rb.velocity.normalized * (currentCannonballLevel * 10f);
-                    
-                    enemyAI.ApplyKnockback(knockbackVelocity, 0.2f); 
+                    enemyAI.ApplyKnockback(knockbackVelocity, 0.2f);
                 }
             }
-            
+
             ProcessImpact(hitInfo.transform.position);
         }
         else if (hitInfo.CompareTag("Environment"))
@@ -105,12 +106,13 @@ public class Bullet : MonoBehaviour
         if (currentMagmaLevel > 0 && magmaPoolPrefab != null)
         {
             GameObject pool = Instantiate(magmaPoolPrefab, impactPosition, Quaternion.identity);
-            pool.GetComponent<MagmaPool>().Setup(currentMagmaLevel, 3f + currentMagmaLevel); 
+            pool.GetComponent<MagmaPool>().Setup(currentMagmaLevel, 3f + currentMagmaLevel);
             Debug.Log($"Magma Test -> Seviye: {currentMagmaLevel}, Prefab Var mı?: {magmaPoolPrefab != null}");
-        } 
+        }
+
         if (currentPierceCount > 0)
         {
-            currentPierceCount--; 
+            currentPierceCount--;
         }
         else if (currentRicochetCount > 0)
         {
@@ -118,19 +120,18 @@ public class Bullet : MonoBehaviour
         }
         else
         {
-            // Ne delme ne sekme kaldıysa yok olmalı. Ama önce Şarapnel kontrolü yapıyoruz.
             if (currentShrapnelLevel > 0)
             {
                 ExplodeIntoShrapnel();
             }
-            Deactivate(); 
+            Deactivate();
         }
     }
 
     // ŞARAPNEL MANTIĞI: Etrafa küçük mermiler saç
     void ExplodeIntoShrapnel()
     {
-        int shrapnelCount = currentShrapnelLevel * 3; 
+        int shrapnelCount = currentShrapnelLevel * 3;
         float angleStep = 360f / shrapnelCount;
 
         for (int i = 0; i < shrapnelCount; i++)
@@ -138,20 +139,20 @@ public class Bullet : MonoBehaviour
             float angle = i * angleStep;
             Vector2 dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
 
-            // ÇÖZÜM: Parçacıkları merkezde (transform.position) değil, dir yönünde 0.5 birim dışarıda başlatıyoruz!
             Vector3 spawnPos = transform.position + (Vector3)(dir * 0.5f);
-            
+
             GameObject shrapnel = Instantiate(gameObject, spawnPos, Quaternion.identity);
-            
-            shrapnel.transform.localScale = new Vector3(0.5f, 0.5f, 1f);
-            shrapnel.GetComponent<Bullet>().baseSpeed = baseSpeed * 0.8f; 
-            shrapnel.GetComponent<Bullet>().Fire(dir, 0, 0, 0, 0, 0, true); 
+            Bullet shrapnelBullet = shrapnel.GetComponent<Bullet>();
+
+            shrapnelBullet.originalScale = originalScale; // Şarapnelin ana merminin o anki büyümüş halini baz almaması için
+            shrapnelBullet.baseSpeed = baseSpeed * 0.8f;
+            shrapnelBullet.Fire(dir, 0, 0, 0, 0, 0, true, 0, 1f);
         }
     }
 
     void BounceToNearestEnemy(Vector3 currentPos)
     {
-        currentRicochetCount--; 
+        currentRicochetCount--;
 
         GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
         GameObject closestEnemy = null;
@@ -160,8 +161,8 @@ public class Bullet : MonoBehaviour
         foreach (GameObject enemy in enemies)
         {
             float distance = Vector2.Distance(currentPos, enemy.transform.position);
-            
-            if (distance < minDistance && distance > 0.1f) 
+
+            if (distance < minDistance && distance > 0.1f)
             {
                 minDistance = distance;
                 closestEnemy = enemy;
@@ -172,8 +173,8 @@ public class Bullet : MonoBehaviour
         {
             Vector2 newDirection = (closestEnemy.transform.position - currentPos).normalized;
             rb.velocity = newDirection * (currentCannonballLevel > 0 ? baseSpeed * 0.5f : baseSpeed);
-            transform.up = newDirection; 
-            
+            transform.up = newDirection;
+
             CancelInvoke("Deactivate");
             Invoke("Deactivate", lifeTime);
         }
@@ -183,10 +184,11 @@ public class Bullet : MonoBehaviour
             Deactivate();
         }
     }
+
     void TriggerLightningArc(Transform hitEnemyTransform, int arcLevel)
     {
-        float chainRadius = 4f + arcLevel; // Sıçrama mesafesi
-        int maxChainTargets = arcLevel * 2; // Kaç düşmana sıçrayacağı
+        float chainRadius = 4f + arcLevel;
+        int maxChainTargets = arcLevel * 2;
         int arcDamage = arcLevel;
 
         Collider2D[] nearbyEnemies = Physics2D.OverlapCircleAll(hitEnemyTransform.position, chainRadius);
@@ -204,9 +206,8 @@ public class Bullet : MonoBehaviour
                     enemy.TakeDamage(arcDamage);
                     chainedCount++;
 
-                Debug.Log($"<color=yellow>ŞİMŞEK ARKI: Elektrik {hitEnemyTransform.name} üzerinden {col.gameObject.name} isimli düşmana sıçradı!</color>");
-                // Geçici görsel geri bildirim (Sarı çizgi ile elektrik sıçrama efekti)
-                Debug.DrawLine(hitEnemyTransform.position, col.transform.position, Color.yellow, 0.25f);
+                    Debug.Log($"<color=yellow>ŞİMŞEK ARKI: Elektrik {hitEnemyTransform.name} üzerinden {col.gameObject.name} isimli düşmana sıçradı!</color>");
+                    Debug.DrawLine(hitEnemyTransform.position, col.transform.position, Color.yellow, 0.25f);
                 }
             }
         }

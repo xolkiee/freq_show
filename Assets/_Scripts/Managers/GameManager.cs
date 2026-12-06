@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.EventSystems; // YENÝ: EventSystem ile etkileþim için gerekli kütüphane
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 
 public class GameManager : MonoBehaviour
 {
@@ -14,7 +16,6 @@ public class GameManager : MonoBehaviour
     [Header("UI Panelleri")]
     public GameObject gameOverUI; // Game Over ekraný paneli
 
-    // YENÝ: Gamepad'in kilitleneceði Yeniden Baþlat butonu
     [Tooltip("GameOver panelindeki 'Yeniden Baþlat' butonunun GameObject'ini buraya sürükleyin")]
     public GameObject restartButtonObj;
 
@@ -71,12 +72,31 @@ public class GameManager : MonoBehaviour
                     else Debug.LogError(">>> HATA: Sahnede 'GameOverPanel' adýnda bir nesne bulunamadý!");
                 }
 
-                // YENÝ: Gamepad odaðýný Yeniden Baþlat butonuna kilitle
+                // 1. Tüm aktif oyuncularý "UI" kontrol haritasýna geçir
+                foreach (var playerInput in PlayerInput.all)
+                {
+                    if (playerInput != null)
+                    {
+                        playerInput.SwitchCurrentActionMap("UI");
+                    }
+                }
+
+                // 2. Tüm MultiplayerEventSystem'lerin odaðýný Yeniden Baþlat butonuna kilitle
                 if (restartButtonObj != null)
                 {
-                    // Önceki seçimi temizle ki yeni seçimi zorla alabilsin
-                    EventSystem.current.SetSelectedGameObject(null);
-                    EventSystem.current.SetSelectedGameObject(restartButtonObj);
+                    var multiEventSystems = FindObjectsByType<MultiplayerEventSystem>(FindObjectsSortMode.None);
+                    foreach (var mes in multiEventSystems)
+                    {
+                        mes.SetSelectedGameObject(null);
+                        mes.SetSelectedGameObject(restartButtonObj);
+                    }
+
+                    // Yedek: Sahnede standart EventSystem varsa ona da odak ver
+                    if (EventSystem.current != null)
+                    {
+                        EventSystem.current.SetSelectedGameObject(null);
+                        EventSystem.current.SetSelectedGameObject(restartButtonObj);
+                    }
                 }
                 break;
         }
