@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 564a25b6676f9a9499596732e5a89fc3
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - playerTarget: {instanceID: 0}
+  - bossBulletPrefab: {fileID: 3103807282931333848, guid: dc9a7836886a98845b05cd2dbe8c028a, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

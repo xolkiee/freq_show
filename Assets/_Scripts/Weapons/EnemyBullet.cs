@@ -7,14 +7,36 @@ public class EnemyBullet : MonoBehaviour
     public int damageAmount = 10;
 
     private Rigidbody2D rb;
+    private TrailRenderer trail;
+    private float defaultSpeed;
+    private int defaultDamage;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        trail = GetComponent<TrailRenderer>();
+        defaultSpeed = speed;
+        defaultDamage = damageAmount;
     }
 
+    // Merminin kendi prefab ayarlarıyla ateşleme
     public void Fire(Vector2 direction)
     {
+        Fire(direction, defaultSpeed, defaultDamage);
+    }
+
+    // Boss gibi dışarıdan özel hız/hasar vermek isteyenler için
+    public void Fire(Vector2 direction, float customSpeed, int customDamage)
+    {
+        speed = customSpeed;
+        damageAmount = customDamage;
+
+        if (trail != null)
+        {
+            trail.Clear();
+        }
+
+        CancelInvoke("Deactivate");
         rb.velocity = direction * speed;
         Invoke("Deactivate", lifeTime);
     }
@@ -26,23 +48,23 @@ public class EnemyBullet : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D hitInfo)
     {
-        // 1. Önce kime çarptığına bak. Eğer Oyuncuysa DOĞRUDAN ONA HASAR VER.
         if (hitInfo.CompareTag("Player"))
         {
             PlayerHealth hitPlayer = hitInfo.GetComponent<PlayerHealth>();
-
-            // Çarptığımız objede PlayerHealth kodu varsa TakeDamage fonksiyonunu tetikle
             if (hitPlayer != null)
             {
                 hitPlayer.TakeDamage(damageAmount);
             }
         }
 
-        // 2. Çarptığı şey ister Oyuncu ister Duvar olsun, mermiyi kapat.
         if (hitInfo.CompareTag("Player") || hitInfo.CompareTag("Environment"))
         {
             CancelInvoke("Deactivate");
             Deactivate();
         }
+    }
+    void OnDisable()
+    {
+        CancelInvoke();
     }
 }

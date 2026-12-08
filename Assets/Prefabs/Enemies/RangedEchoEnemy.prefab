@@ -264,12 +264,12 @@ MonoBehaviour:
   retreatDistance: 4
   retreatSpeedMultiplier: 0.6
   telegraphRing: {fileID: 0}
-  telegraphDuration: 0.8
+  telegraphDuration: 0
   ringStartScale: 2.2
   ringEndScale: 0.15
   rangedBulletPrefab: {fileID: 3103807282931333848, guid: dc9a7836886a98845b05cd2dbe8c028a, type: 3}
   firePoint: {fileID: 0}
-  attackCooldown: 2.5
+  attackCooldown: 1.5
   maxAttackRange: 13
   bulletCount: 1
   spreadAngle: 15
@@ -287,4 +287,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 40
   expGemPrefab: {fileID: 6280799018696684085, guid: ba740149d4c8ccf48bef77d2c8417d7a, type: 3}
-  expDropChance: 0.5
+  expDropChance: 0.6
