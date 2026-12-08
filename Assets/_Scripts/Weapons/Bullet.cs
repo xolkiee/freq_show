@@ -37,6 +37,9 @@ public class Bullet : MonoBehaviour
         int bulletDamage = 10,
         float sizeMultiplier = 1f)
     {
+        // Güvenlik: Awake henüz çalışmadıysa Rigidbody2D referansını al
+        if (rb == null) rb = GetComponent<Rigidbody2D>();
+
         currentPierceCount = pierceCount;
         currentRicochetCount = ricochetCount;
         currentCannonData = cannonData;
@@ -67,6 +70,7 @@ public class Bullet : MonoBehaviour
         rb.velocity = direction * currentSpeed;
         transform.up = direction;
 
+        CancelInvoke("Deactivate");
         Invoke("Deactivate", lifeTime);
     }
 
@@ -77,6 +81,9 @@ public class Bullet : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D hitInfo)
     {
+        // Aynı karede üst üste binen ikinci çarpışmada pasif merminin tekrar tetiklenmesini engelle
+        if (!gameObject.activeInHierarchy) return;
+
         if (hitInfo.CompareTag("Enemy"))
         {
             EnemyHealth enemy = hitInfo.GetComponent<EnemyHealth>();
@@ -156,8 +163,9 @@ public class Bullet : MonoBehaviour
             Vector3 spawnPos = transform.position + (Vector3)(dir * 0.5f);
 
             GameObject shrapnel = Instantiate(gameObject, spawnPos, Quaternion.identity);
-            Bullet shrapnelBullet = shrapnel.GetComponent<Bullet>();
+            shrapnel.SetActive(true); // Şarapnelin kesinlikle aktif başlamasını sağla
 
+            Bullet shrapnelBullet = shrapnel.GetComponent<Bullet>();
             shrapnelBullet.originalScale = originalScale;
             shrapnelBullet.baseSpeed = baseSpeed * 0.8f;
             shrapnelBullet.Fire(dir, 0, 0, null, null, null, null, true, shrapnelDamage, shrapnelSize);
