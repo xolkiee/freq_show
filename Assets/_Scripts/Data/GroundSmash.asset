@@ -15,25 +15,28 @@ MonoBehaviour:
   upgradeName: Ground Smash
   description: 
   group: 2
-  id: 12
+  id: 8
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: f2a985afbb6cfc74782da384ae24466d, type: 2}
   levels:
-  - primaryValue: 20
+  - primaryValue: 15
     secondaryValue: 2.5
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 12
-  - primaryValue: 35
+  - primaryValue: 25
     secondaryValue: 3.3
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 16
-  - primaryValue: 55
+  - primaryValue: 40
     secondaryValue: 4.2
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 22

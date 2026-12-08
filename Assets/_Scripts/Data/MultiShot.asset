@@ -12,27 +12,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: MultiShot
   m_EditorClassIdentifier: 
-  upgradeName: MultiShot
+  upgradeName: Multi Shot
   description: 
   group: 0
-  id: 17
+  id: 14
   mutuallyExclusiveWith: []
   levels:
   - primaryValue: 1
-    secondaryValue: 0
+    secondaryValue: 0.65
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 2
-    secondaryValue: 0
+    secondaryValue: 0.55
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 3
-    secondaryValue: 0
+    secondaryValue: 0.48
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0

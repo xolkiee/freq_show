@@ -18,7 +18,8 @@ public class PlayerShooting : MonoBehaviour
 
     private PlayerController playerController;
     private PlayerUpgradeManager upgradeManager;
-    private bool isShooting;
+    private PlayerInput playerInput;
+    private InputAction shootAction;
 
     [Header("Pasif Statlar")]
     public int extraDamage = 0;
@@ -28,6 +29,13 @@ public class PlayerShooting : MonoBehaviour
     {
         playerController = GetComponent<PlayerController>();
         upgradeManager = GetComponent<PlayerUpgradeManager>();
+        playerInput = GetComponent<PlayerInput>();
+
+        if (playerInput != null)
+        {
+            shootAction = playerInput.actions["Shoot"];
+        }
+
         InitializePool();
     }
 
@@ -42,14 +50,22 @@ public class PlayerShooting : MonoBehaviour
         }
     }
 
-    void OnShoot(InputValue value)
-    {
-        isShooting = value.isPressed;
-    }
-
     void Update()
     {
-        if (isShooting && Time.time >= nextFireTime && !playerController.isDashing)
+        // Oyun durmuşsa veya menüdeysek ateş etmeyi kilitle
+        if (Time.timeScale == 0f) return;
+
+        if (GameManager.Instance != null &&
+            (GameManager.Instance.currentState == GameManager.GameState.LevelUp ||
+             GameManager.Instance.currentState == GameManager.GameState.GameOver))
+        {
+            return;
+        }
+
+        // Tuşun o an gerçekten basılı olup olmadığını canlı kontrol et
+        bool isPressingShoot = shootAction != null && shootAction.IsPressed();
+
+        if (isPressingShoot && Time.time >= nextFireTime && !playerController.isDashing)
         {
             nextFireTime = Time.time + fireRate;
             Shoot();
@@ -60,7 +76,15 @@ public class PlayerShooting : MonoBehaviour
     {
         int pierceCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.PiercingBullet);
         int ricochetCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.RicochetBullet);
-        int extraBullets = (int)upgradeManager.GetUpgradeValue(UpgradeID.MultiShot);
+
+        // MultiShot verisini tam olarak çek (primaryValue = ekstra mermi, secondaryValue = hasar çarpanı)
+        UpgradeLevelData multiShotData = upgradeManager.GetUpgradeLevelData(UpgradeID.MultiShot);
+        int extraBullets = multiShotData != null ? (int)multiShotData.primaryValue : 0;
+        float multiShotDamageMult = (multiShotData != null && multiShotData.secondaryValue > 0f)
+            ? multiShotData.secondaryValue
+            : 1f;
+
+        int finalDamage = Mathf.Max(1, Mathf.RoundToInt((baseDamage + extraDamage) * multiShotDamageMult));
 
         UpgradeLevelData cannonData = upgradeManager.GetUpgradeLevelData(UpgradeID.Cannonball);
         UpgradeLevelData shrapnelData = upgradeManager.GetUpgradeLevelData(UpgradeID.Shrapnel);
@@ -90,7 +114,7 @@ public class PlayerShooting : MonoBehaviour
                 magmaData,
                 lightningData,
                 false,
-                baseDamage + extraDamage,
+                finalDamage,
                 bulletSizeMultiplier
             );
         }

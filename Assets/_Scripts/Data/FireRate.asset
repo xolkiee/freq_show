@@ -15,24 +15,27 @@ MonoBehaviour:
   upgradeName: Fire Rate
   description: 
   group: 3
-  id: 5
+  id: 12
   mutuallyExclusiveWith: []
   levels:
   - primaryValue: 0.12
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 0.15
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 0.18
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0

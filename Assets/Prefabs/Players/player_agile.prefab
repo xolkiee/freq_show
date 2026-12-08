@@ -21,6 +21,10 @@ PrefabInstance:
       value: 0.8
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
+      propertyPath: dashKnifePrefab
+      value: 
+      objectReference: {fileID: 3659271879425865352, guid: 91b6222badf60ab459db955371e2794f, type: 3}
+    - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: fireTrailPrefab
       value: 
       objectReference: {fileID: 2195425509710279918, guid: 18e24cb7fda1c6c4ebd247e4099b1c4c, type: 3}
@@ -279,6 +283,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 000cb6ef5b3f95f409179e9151375782, type: 2}
   - {fileID: 11400000, guid: cd82b596cab32114fbc0711704959e98, type: 2}
   - {fileID: 11400000, guid: dae805ece8e420b4baf8a1df2934af92, type: 2}
+  - {fileID: 11400000, guid: 3e42c236889926b4486dffe955ca5761, type: 2}
   activeUpgrades: []
 --- !u!114 &522558264584438115
 MonoBehaviour:

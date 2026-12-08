@@ -8,27 +8,46 @@ public class CharacterSelectManager : MonoBehaviour
     public GameObject heavyPrefab;
     public GameObject agilePrefab;
 
-    [Header("Lobi Doðma Noktasý")]
-    public Transform lobbySpawnPoint;
+    [Header("Lobide Bekleyen Önizleme Objeleri")]
+    public GameObject heavyPreviewObj;
+    public GameObject agilePreviewObj;
+
+    [Header("Önizleme Renkleri")]
+    public Color defaultColor = new Color(0.45f, 0.45f, 0.45f, 1f); // Kimse seçmiyorken soluk
+    public Color player1HoverColor = Color.cyan;                     // Ýlk basan (P1)
+    public Color player2HoverColor = Color.yellow;                   // Ýkinci basan (P2)
+    public Color bothHoverColor = Color.white;                       // Ýkisi de ayný karakterdeyken
 
     [Header("UI ve Yönetim")]
-    public GameObject selectionUI; // Ekranda çýkan "1: Heavy, 2: Agile seç, Enter'a bas" yazýsý
+    public GameObject selectionUI;
     private PlayerInputManager inputManager;
     public int currentPlayers = 0;
     private bool isGameStarted = false;
 
-    // Her cihazýn þu an hangi karakteri önizlediðini ve hazýr olup olmadýðýný tutacaðýmýz yapýlar
-    private Dictionary<InputDevice, int> deviceHoverIndex = new Dictionary<InputDevice, int>();
-    private Dictionary<InputDevice, bool> deviceReadyStatus = new Dictionary<InputDevice, bool>();
-
     // Index 0: Heavy, Index 1: Agile
     private GameObject[] selectablePrefabs;
+    private GameObject[] previewObjects;
+    private SpriteRenderer[] previewRenderers;
+    private bool[] isCharacterTaken = new bool[2];
+
+    private Dictionary<InputDevice, int> deviceHoverIndex = new Dictionary<InputDevice, int>();
+    private Dictionary<InputDevice, int> devicePlayerSlot = new Dictionary<InputDevice, int>(); // 0 = P1, 1 = P2
+    private int nextSlotIndex = 0;
 
     void Start()
     {
         inputManager = GetComponent<PlayerInputManager>();
         Time.timeScale = 1f;
+
         selectablePrefabs = new GameObject[] { heavyPrefab, agilePrefab };
+        previewObjects = new GameObject[] { heavyPreviewObj, agilePreviewObj };
+        previewRenderers = new SpriteRenderer[]
+        {
+            heavyPreviewObj != null ? heavyPreviewObj.GetComponentInChildren<SpriteRenderer>() : null,
+            agilePreviewObj != null ? agilePreviewObj.GetComponentInChildren<SpriteRenderer>() : null
+        };
+
+        UpdatePreviewVisuals();
     }
 
     void Update()
@@ -38,54 +57,137 @@ public class CharacterSelectManager : MonoBehaviour
         // --- KLAVYE KONTROLLERÝ ---
         if (Keyboard.current != null)
         {
-            HandleDeviceInput(Keyboard.current, Keyboard.current.digit1Key, Keyboard.current.digit2Key, Keyboard.current.enterKey, "KeyboardMouse");
+            HandleDeviceInput(
+                Keyboard.current,
+                Keyboard.current.digit1Key,
+                Keyboard.current.digit2Key,
+                Keyboard.current.enterKey,
+                "KeyboardMouse"
+            );
         }
 
         // --- GAMEPAD KONTROLLERÝ ---
         foreach (var gamepad in Gamepad.all)
         {
-            HandleDeviceInput(gamepad, gamepad.dpad.left, gamepad.dpad.right, gamepad.buttonSouth, "Gamepad"); // buttonSouth = Gamepad'deki A tuþu (Xbox) veya X (PlayStation)
+            HandleDeviceInput(
+                gamepad,
+                gamepad.dpad.left,
+                gamepad.dpad.right,
+                gamepad.buttonSouth,
+                "Gamepad"
+            );
         }
     }
 
-    private void HandleDeviceInput(InputDevice device, UnityEngine.InputSystem.Controls.ButtonControl selectHeavyBtn, UnityEngine.InputSystem.Controls.ButtonControl selectAgileBtn, UnityEngine.InputSystem.Controls.ButtonControl readyBtn, string scheme)
+    private void HandleDeviceInput(
+        InputDevice device,
+        UnityEngine.InputSystem.Controls.ButtonControl selectHeavyBtn,
+        UnityEngine.InputSystem.Controls.ButtonControl selectAgileBtn,
+        UnityEngine.InputSystem.Controls.ButtonControl readyBtn,
+        string scheme)
     {
-        // Eðer bu cihaz zaten oyuna katýlmýþ ve spawnlanmýþsa iþlemi geç
         if (IsDeviceAlreadySpawned(device)) return;
 
-        // Cihazý sözlüklere ekle (Ýlk defa basýyorsa)
+        // Cihaz ilk defa bir tuþa bastýðýnda sýraya göre P1 (0) veya P2 (1) olarak kaydet
         if (!deviceHoverIndex.ContainsKey(device))
         {
-            deviceHoverIndex[device] = 0; // Varsayýlan olarak Heavy seçili baþlasýn
-            deviceReadyStatus[device] = false;
+            if (selectHeavyBtn.wasPressedThisFrame || selectAgileBtn.wasPressedThisFrame || readyBtn.wasPressedThisFrame)
+            {
+                if (nextSlotIndex >= 2) return; // En fazla 2 oyuncu
+
+                devicePlayerSlot[device] = nextSlotIndex;
+                nextSlotIndex++;
+
+                int firstFree = !isCharacterTaken[0] ? 0 : 1;
+                deviceHoverIndex[device] = firstFree;
+                UpdatePreviewVisuals();
+            }
+            else
+            {
+                return;
+            }
         }
 
-        // EÐER OYUNCU HENÜZ HAZIR DEÐÝLSE KARAKTER DEÐÝÞTÝREBÝLÝR
-        if (!deviceReadyStatus[device])
+        bool visualChanged = false;
+
+        if (selectHeavyBtn.wasPressedThisFrame && !isCharacterTaken[0])
         {
-            if (selectHeavyBtn.wasPressedThisFrame)
+            deviceHoverIndex[device] = 0;
+            visualChanged = true;
+        }
+        else if (selectAgileBtn.wasPressedThisFrame && !isCharacterTaken[1])
+        {
+            deviceHoverIndex[device] = 1;
+            visualChanged = true;
+        }
+
+        if (readyBtn.wasPressedThisFrame)
+        {
+            int selectedIndex = deviceHoverIndex[device];
+
+            if (!isCharacterTaken[selectedIndex])
             {
-                deviceHoverIndex[device] = 0;
-                Debug.Log($"{device.name} cihazý HEAVY karakterini önizliyor.");
-                UpdateUIPreview(device, 0); // UI'ý güncelle
+                isCharacterTaken[selectedIndex] = true;
+                deviceHoverIndex.Remove(device);
+
+                Vector3 spawnPos = previewObjects[selectedIndex] != null
+                    ? previewObjects[selectedIndex].transform.position
+                    : transform.position;
+
+                if (previewObjects[selectedIndex] != null)
+                {
+                    previewObjects[selectedIndex].SetActive(false);
+                }
+
+                SpawnPlayer(selectablePrefabs[selectedIndex], scheme, device, spawnPos);
+
+                // Diðer bekleyen oyuncu ayný karakterdeyse otomatik boþta olana kaydýr
+                int remainingIndex = 1 - selectedIndex;
+                List<InputDevice> waitingDevices = new List<InputDevice>(deviceHoverIndex.Keys);
+                foreach (var d in waitingDevices)
+                {
+                    if (deviceHoverIndex[d] == selectedIndex)
+                    {
+                        deviceHoverIndex[d] = remainingIndex;
+                    }
+                }
+
+                visualChanged = true;
             }
-            else if (selectAgileBtn.wasPressedThisFrame)
+        }
+
+        if (visualChanged)
+        {
+            UpdatePreviewVisuals();
+        }
+    }
+
+    private void UpdatePreviewVisuals()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (previewRenderers[i] == null || isCharacterTaken[i]) continue;
+
+            bool hoveredByP1 = false;
+            bool hoveredByP2 = false;
+
+            foreach (var kvp in deviceHoverIndex)
             {
-                deviceHoverIndex[device] = 1;
-                Debug.Log($"{device.name} cihazý AGILE karakterini önizliyor.");
-                UpdateUIPreview(device, 1); // UI'ý güncelle
+                if (kvp.Value == i && devicePlayerSlot.TryGetValue(kvp.Key, out int slot))
+                {
+                    if (slot == 0) hoveredByP1 = true;
+                    else if (slot == 1) hoveredByP2 = true;
+                }
             }
 
-            // ONAYLAMA (READY) TUÞUNA BASILDIÐINDA
-            if (readyBtn.wasPressedThisFrame)
-            {
-                deviceReadyStatus[device] = true;
-                int selectedIndex = deviceHoverIndex[device];
-                Debug.Log($"{device.name} cihazý HAZIR! Seçilen: {(selectedIndex == 0 ? "Heavy" : "Agile")}");
-
-                // Karakteri artýk gerçekten oyuna sok (Instantiate et)
-                SpawnPlayer(selectablePrefabs[selectedIndex], scheme, device);
-            }
+            if (hoveredByP1 && hoveredByP2)
+                previewRenderers[i].color = bothHoverColor;
+            else if (hoveredByP1)
+                previewRenderers[i].color = player1HoverColor;
+            else if (hoveredByP2)
+                previewRenderers[i].color = player2HoverColor;
+            else
+                previewRenderers[i].color = defaultColor;
         }
     }
 
@@ -101,20 +203,18 @@ public class CharacterSelectManager : MonoBehaviour
         return false;
     }
 
-    void SpawnPlayer(GameObject prefabToSpawn, string scheme, InputDevice device)
+    void SpawnPlayer(GameObject prefabToSpawn, string scheme, InputDevice device, Vector3 spawnPosition)
     {
         inputManager.playerPrefab = prefabToSpawn;
         PlayerInput newPlayer = inputManager.JoinPlayer(-1, -1, scheme, device);
 
-        if (lobbySpawnPoint != null && newPlayer != null)
+        if (newPlayer != null)
         {
-            newPlayer.transform.position = lobbySpawnPoint.position + new Vector3(currentPlayers * 1.5f, 0, 0);
+            newPlayer.transform.position = spawnPosition;
 
-            // YENÝ: Oyuncunun UI modülünü sadece kendi cihazýna kilitle
             var uiModule = newPlayer.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
             if (uiModule != null)
             {
-                // Mevcut aksiyonlarý al ve bu cihaza özel hale getir
                 uiModule.actionsAsset = newPlayer.actions;
             }
         }
@@ -123,15 +223,14 @@ public class CharacterSelectManager : MonoBehaviour
         GameManager.Instance.RegisterPlayer();
     }
 
-    private void UpdateUIPreview(InputDevice device, int prefabIndex)
-    {
-        // Burada UI üzerinde "1. Oyuncu þu an Heavy seçiyor" gibi görsel güncellemeler yapabilirsin.
-        // Þimdilik sadece Console'a Log atýyoruz, ancak ileride ekrandaki ikonlarý deðiþtirmek için bu fonksiyonu doldurabilirsin.
-    }
-
     public void LockLobbyAndStart()
     {
         isGameStarted = true;
         if (selectionUI != null) selectionUI.SetActive(false);
+
+        for (int i = 0; i < previewObjects.Length; i++)
+        {
+            if (previewObjects[i] != null) previewObjects[i].SetActive(false);
+        }
     }
 }

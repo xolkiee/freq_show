@@ -15,25 +15,28 @@ MonoBehaviour:
   upgradeName: Magma Pool
   description: 
   group: 1
-  id: 10
+  id: 7
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 3f14dbddf804f344681d36d87b46fb16, type: 2}
   levels:
   - primaryValue: 5
-    secondaryValue: 3
+    secondaryValue: 2
     extraCount: 0
-    sizeMultiplier: 1
+    dashInterval: 1
+    sizeMultiplier: 0.5
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 9
-    secondaryValue: 4
+    secondaryValue: 3
     extraCount: 0
-    sizeMultiplier: 1.35
+    dashInterval: 1
+    sizeMultiplier: 0.9
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 14
-    secondaryValue: 5.5
+    secondaryValue: 4
     extraCount: 0
-    sizeMultiplier: 1.7
+    dashInterval: 1
+    sizeMultiplier: 1.5
     speedMultiplier: 0
     knockbackForce: 0

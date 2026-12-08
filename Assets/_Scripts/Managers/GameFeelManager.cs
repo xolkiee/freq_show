@@ -3,10 +3,8 @@ using System.Collections;
 
 public class GameFeelManager : MonoBehaviour
 {
-    [Header("Hit Stop (Zaman Donmasý)")]
-    public float hitStopDuration = 0.05f;
 
-    [Header("Kamera Sarsýntýsý (Screen Shake)")]
+    [Header("Kamera Sarsï¿½ntï¿½sï¿½ (Screen Shake)")]
     public float shakeDuration = 0.1f;
     public float shakeMagnitude = 0.15f;
 
@@ -19,7 +17,7 @@ public class GameFeelManager : MonoBehaviour
 
     void OnEnable()
     {
-        // Radyoyu dinlemeye baþla (Artýk kimlik ve hasar bilgisi geliyor)
+        // Radyoyu dinlemeye baï¿½la (Artï¿½k kimlik ve hasar bilgisi geliyor)
         GameEvents.OnPlayerDamaged += ApplyGameFeel;
     }
 
@@ -28,20 +26,15 @@ public class GameFeelManager : MonoBehaviour
         GameEvents.OnPlayerDamaged -= ApplyGameFeel;
     }
 
-    // Radyodan gelen playerIndex'i alýyoruz ama þimdilik ekranda tek kamera olduðu için
-    // kim hasar yerse yesin ekraný sallýyoruz. (Ýleride split-screen yaparsan burasý iþine yarar)
+    // Radyodan gelen playerIndex'i alï¿½yoruz ama ï¿½imdilik ekranda tek kamera olduï¿½u iï¿½in
+    // kim hasar yerse yesin ekranï¿½ sallï¿½yoruz. (ï¿½leride split-screen yaparsan burasï¿½ iï¿½ine yarar)
     private void ApplyGameFeel(int playerIndex, int damage)
     {
-        StartCoroutine(HitStopRoutine());
+        
         StartCoroutine(ScreenShakeRoutine());
     }
 
-    private IEnumerator HitStopRoutine()
-    {
-        Time.timeScale = 0.05f;
-        yield return new WaitForSecondsRealtime(hitStopDuration);
-        Time.timeScale = 1f;
-    }
+   
 
     private IEnumerator ScreenShakeRoutine()
     {

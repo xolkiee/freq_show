@@ -15,24 +15,27 @@ MonoBehaviour:
   upgradeName: Move Speed
   description: 
   group: 3
-  id: 4
+  id: 11
   mutuallyExclusiveWith: []
   levels:
   - primaryValue: 0.6
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 0.7
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 0.9
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0

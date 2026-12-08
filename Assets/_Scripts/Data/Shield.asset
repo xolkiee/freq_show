@@ -15,24 +15,27 @@ MonoBehaviour:
   upgradeName: Shield
   description: 
   group: 2
-  id: 13
+  id: 9
   mutuallyExclusiveWith: []
   levels:
   - primaryValue: 0
-    secondaryValue: 12
+    secondaryValue: 1.5
     extraCount: 0
+    dashInterval: 2
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 0
-    secondaryValue: 16
+    secondaryValue: 2
     extraCount: 0
+    dashInterval: 2
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 0
-    secondaryValue: 22
+    secondaryValue: 2.5
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0

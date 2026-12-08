@@ -9,7 +9,7 @@ public class PlayerHealth : MonoBehaviour
     [HideInInspector]
     public int myPlayerIndex; // 0 = Player 1, 1 = Player 2
 
-    private bool isDead = false;
+    [HideInInspector] public bool isDead = false;
     private PlayerController playerController;
 
     void Start()
@@ -56,19 +56,22 @@ public class PlayerHealth : MonoBehaviour
         Debug.Log($"Player {myPlayerIndex + 1} Öldü!");
         GameEvents.TriggerPlayerDied(myPlayerIndex);
 
-        // 1. Görseli kapat (Alt objelerdeki sprite'lar dahil)
+        // 0. Etiketi kaldýr ki düþmanlar ve kamera artýk bu objeyi "Player" olarak görmesin
+        gameObject.tag = "Untagged";
+
+        // 1. Görseli kapat
         foreach (var sr in GetComponentsInChildren<SpriteRenderer>())
         {
             sr.enabled = false;
         }
 
-        // 2. Çarpýþmalarý kapat (Düþmanlar ve mermiler artýk vuramasýn)
+        // 2. Çarpýþmalarý kapat
         foreach (var col in GetComponentsInChildren<Collider2D>())
         {
             col.enabled = false;
         }
 
-        // 3. Fiziði ve hareketi durdur
+        // 3. Fiziði, hareketi ve ateþ etmeyi durdur
         Rigidbody2D rb = GetComponent<Rigidbody2D>();
         if (rb != null)
         {
@@ -81,11 +84,13 @@ public class PlayerHealth : MonoBehaviour
             playerController.enabled = false;
         }
 
-        // NOT: Eðer ateþ etme ayrý bir scriptteyse (örneðin PlayerShooting), onu da burada kapatabilirsin:
-        // var shooting = GetComponent<PlayerShooting>();
-        // if (shooting != null) shooting.enabled = false;
+        PlayerShooting shooting = GetComponent<PlayerShooting>();
+        if (shooting != null)
+        {
+            shooting.enabled = false;
+        }
 
-        // 4. GameManager'a bildir (PlayerInput ve MultiplayerEventSystem açýk kaldýðý için Game Over UI çalýþacak)
+        // 4. GameManager'a bildir (PlayerInput açýk kaldýðý için Game Over UI çalýþýr)
         if (GameManager.Instance != null)
         {
             GameManager.Instance.PlayerDied();

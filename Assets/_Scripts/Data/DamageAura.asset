@@ -10,30 +10,32 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
-  m_Name: CuttingWind
+  m_Name: DamageAura
   m_EditorClassIdentifier: 
-  upgradeName: Cutting Wind
+  upgradeName: DamageAura
   description: 
-  group: 2
-  id: 3
-  mutuallyExclusiveWith:
-  - {fileID: 11400000, guid: 3236d2069a663444aa37dc688818a4e6, type: 2}
+  group: 3
+  id: 16
+  mutuallyExclusiveWith: []
   levels:
-  - primaryValue: 18
-    secondaryValue: 1.2
+  - primaryValue: 4
+    secondaryValue: 2.2
     extraCount: 0
+    dashInterval: 0
     sizeMultiplier: 0
-    speedMultiplier: 0
-    knockbackForce: 0
-  - primaryValue: 32
-    secondaryValue: 1.6
+    speedMultiplier: 1
+    knockbackForce: 1.5
+  - primaryValue: 7
+    secondaryValue: 2.8
     extraCount: 0
+    dashInterval: 0
     sizeMultiplier: 0
-    speedMultiplier: 0
-    knockbackForce: 0
-  - primaryValue: 50
-    secondaryValue: 2.1
+    speedMultiplier: 1.15
+    knockbackForce: 2
+  - primaryValue: 11
+    secondaryValue: 3.5
     extraCount: 0
+    dashInterval: 0
     sizeMultiplier: 0
-    speedMultiplier: 0
-    knockbackForce: 0
+    speedMultiplier: 1.35
+    knockbackForce: 2.5

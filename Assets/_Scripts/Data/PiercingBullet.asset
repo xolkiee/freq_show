@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: PiercingBullet
   m_EditorClassIdentifier: 
-  upgradeName: delici
+  upgradeName: Piercing Bullet
   description: 
   group: 0
   id: 0
@@ -22,18 +22,21 @@ MonoBehaviour:
   - primaryValue: 1
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 2
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 4
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0

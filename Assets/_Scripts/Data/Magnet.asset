@@ -10,29 +10,32 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
-  m_Name: BulletSize
+  m_Name: Magnet
   m_EditorClassIdentifier: 
-  upgradeName: Bullet Size
+  upgradeName: Magnet
   description: 
   group: 3
-  id: 14
+  id: 15
   mutuallyExclusiveWith: []
   levels:
-  - primaryValue: 0.15
+  - primaryValue: 2
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 0.2
+  - primaryValue: 4
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 0.25
+  - primaryValue: 6
     secondaryValue: 0
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0

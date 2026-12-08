@@ -14,26 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   upgradeName: Shrapnel
   description: 
-  group: 0
-  id: 8
+  group: 1
+  id: 5
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 996ee1f9307e21b4f820f17115816662, type: 2}
   levels:
   - primaryValue: 3
     secondaryValue: 0.45
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0.5
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 5
     secondaryValue: 0.55
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0.65
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 7
     secondaryValue: 0.7
     extraCount: 0
+    dashInterval: 1
     sizeMultiplier: 0.8
     speedMultiplier: 0
     knockbackForce: 0

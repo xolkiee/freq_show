@@ -22,18 +22,21 @@ MonoBehaviour:
   - primaryValue: 4
     secondaryValue: 2
     extraCount: 0
-    sizeMultiplier: 1
+    dashInterval: 1
+    sizeMultiplier: 0.5
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 7
     secondaryValue: 3
     extraCount: 0
-    sizeMultiplier: 1.3
+    dashInterval: 1
+    sizeMultiplier: 0.9
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 11
     secondaryValue: 4
     extraCount: 0
-    sizeMultiplier: 1.6
+    dashInterval: 1
+    sizeMultiplier: 1.5
     speedMultiplier: 0
     knockbackForce: 0

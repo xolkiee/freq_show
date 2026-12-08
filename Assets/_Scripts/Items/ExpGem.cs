@@ -3,45 +3,55 @@ using UnityEngine;
 public class ExpGem : MonoBehaviour
 {
     public int expValue = 1;
-    
+
     [Header("Mıknatıs Ayarları")]
-    public float magnetRadius = 3f;  // Taşın oyuncuyu fark etme mesafesi
-    public float moveSpeed = 8f;     // Oyuncuya doğru uçma hızı
+    [Tooltip("Mıknatıs yeteneği yokken taşın oyuncuya çekileceği minimum mesafe")]
+    public float basePickupRadius = 1f;
+    public float moveSpeed = 8f;
 
     private Transform targetPlayer;
 
     void Update()
     {
-        // Eğer takip edilecek bir oyuncu yoksa etrafı tara
+        // Hedef oyuncu öldüyse (etiketi Untagged olduysa) hedefi bırak
+        if (targetPlayer != null && (!targetPlayer.gameObject.activeInHierarchy || !targetPlayer.CompareTag("Player")))
+        {
+            targetPlayer = null;
+        }
+
         if (targetPlayer == null)
         {
             FindClosestPlayer();
         }
         else
         {
-            // Hedef oyuncu bulunduysa ona doğru uç
             transform.position = Vector3.MoveTowards(transform.position, targetPlayer.position, moveSpeed * Time.deltaTime);
         }
     }
 
     void FindClosestPlayer()
     {
-        // Sahnede "Player" etiketine sahip tüm karakterleri bul (Co-op uyumlu)
         GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
         float closestDistance = Mathf.Infinity;
 
         foreach (GameObject player in players)
         {
-            if (player != null)
+            if (player == null) continue;
+
+            float bonusRadius = 0f;
+            PlayerUpgradeManager upgradeManager = player.GetComponent<PlayerUpgradeManager>();
+            if (upgradeManager != null)
             {
-                float distance = Vector2.Distance(transform.position, player.transform.position);
-                
-                // Eğer oyuncu mıknatıs menzilindeyse ve en yakındaki oyuncuysa hedefe kilitlen
-                if (distance <= magnetRadius && distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    targetPlayer = player.transform;
-                }
+                bonusRadius = upgradeManager.GetUpgradeValue(UpgradeID.Magnet);
+            }
+
+            float totalRadius = basePickupRadius + bonusRadius;
+            float distance = Vector2.Distance(transform.position, player.transform.position);
+
+            if (distance <= totalRadius && distance < closestDistance)
+            {
+                closestDistance = distance;
+                targetPlayer = player.transform;
             }
         }
     }

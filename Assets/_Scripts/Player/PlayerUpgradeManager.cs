@@ -151,26 +151,15 @@ public class PlayerUpgradeManager : MonoBehaviour
                     Debug.Log($"Hasar Arttı! Ek Hasar: +{shootingDamage.extraDamage}");
                 }
                 break;
-
-            case UpgradeID.BulletSize:
-                PlayerShooting shootingSize = GetComponent<PlayerShooting>();
-                if (shootingSize != null)
-                {
-                    shootingSize.bulletSizeMultiplier += val;
-                    Debug.Log($"Mermi Boyutu Arttı! Yeni Çarpan: {shootingSize.bulletSizeMultiplier:F2}");
-                }
-                break;
         }
     }
 
-    // Bir yeteneğin o anki seviyesine ait TÜM değerlerini (hasar, boyut, süre, itme vb.) döner
     public UpgradeLevelData GetUpgradeLevelData(UpgradeID id)
     {
         ActiveUpgrade upgrade = activeUpgrades.Find(u => u.data.id == id);
         return upgrade != null ? upgrade.GetCurrentLevelData() : null;
     }
 
-    // Sadece ana değeri (primaryValue) hızlıca okumak için
     public float GetUpgradeValue(UpgradeID id)
     {
         ActiveUpgrade upgrade = activeUpgrades.Find(u => u.data.id == id);

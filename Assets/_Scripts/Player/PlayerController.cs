@@ -22,7 +22,8 @@ public class PlayerController : MonoBehaviour
 
     [Header("Yetenek (Upgrade) Ayarları")]
     public GameObject fireTrailPrefab;
-    public GameObject cuttingWindPrefab;
+    [Tooltip("Üzerinde Bullet scripti bulunan bıçak/mermi prefabı")]
+    public GameObject dashKnifePrefab;
     private PlayerUpgradeManager upgradeManager;
 
     [Header("Kalkan (Shield) Ayarları")]
@@ -33,6 +34,10 @@ public class PlayerController : MonoBehaviour
     private float shieldActiveTimer = 0f;
     private UpgradeLevelData currentShieldData;
     private HashSet<EnemyAI> shieldedEnemiesThisActivation = new HashSet<EnemyAI>();
+
+    // Dash Sayaçları
+    private int knifeDashCounter = 0;
+    private int shieldDashCounter = 0;
 
     [Header("Bileşenler")]
     private Rigidbody2D rb;
@@ -98,7 +103,6 @@ public class PlayerController : MonoBehaviour
 
             if (col.gameObject.CompareTag("EnemyBullet"))
             {
-                // Havuz/mermi scriptinde Deactivate varsa çağır, sonra objeyi pasifleştir (Destroy etmez)
                 col.gameObject.SendMessage("Deactivate", SendMessageOptions.DontRequireReceiver);
                 col.gameObject.SetActive(false);
             }
@@ -135,13 +139,14 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
+        rb.angularVelocity = 0f;
         if (isDashing) return;
 
         rb.velocity = moveInput * moveSpeed;
 
         if (isGamepad)
         {
-            if (aimInput.sqrMagnitude > 0.01f)
+            if (aimInput.sqrMagnitude > 0.06f)
             {
                 float aimAngle = Mathf.Atan2(aimInput.y, aimInput.x) * Mathf.Rad2Deg - 90f;
                 rb.rotation = aimAngle;
@@ -184,24 +189,42 @@ public class PlayerController : MonoBehaviour
         rb.velocity = dashDir * dashSpeed;
 
         UpgradeLevelData fireDashData = upgradeManager.GetUpgradeLevelData(UpgradeID.FireDash);
-        UpgradeLevelData cuttingWindData = upgradeManager.GetUpgradeLevelData(UpgradeID.CuttingWind);
+        UpgradeLevelData knifeData = upgradeManager.GetUpgradeLevelData(UpgradeID.DashKnives);
         UpgradeLevelData smashData = upgradeManager.GetUpgradeLevelData(UpgradeID.GroundSmash);
         UpgradeLevelData shieldData = upgradeManager.GetUpgradeLevelData(UpgradeID.Shield);
 
-        // Dash atıldığında Shield yeteneği varsa süreyi başlat / yenile
-        if (shieldData != null)
+        // 1. DashKnives: Belirlenen dash aralığına ulaşıldığında etrafa bıçak savur
+        if (knifeData != null && dashKnifePrefab != null)
         {
-            currentShieldData = shieldData;
-            shieldActiveTimer = shieldData.secondaryValue > 0f ? shieldData.secondaryValue : 2f;
-            shieldedEnemiesThisActivation.Clear();
+            knifeDashCounter++;
+            int requiredDashes = Mathf.Max(1, knifeData.dashInterval);
 
-            if (shieldVisualObj != null)
+            if (knifeDashCounter >= requiredDashes)
             {
-                shieldVisualObj.SetActive(true);
+                knifeDashCounter = 0;
+                SpawnDashKnives(knifeData);
             }
         }
 
-        HashSet<EnemyHealth> damagedEnemies = new HashSet<EnemyHealth>();
+        // 2. Shield: Belirlenen dash aralığına ulaşıldığında kalkanı aktif et
+        if (shieldData != null)
+        {
+            shieldDashCounter++;
+            int requiredDashes = Mathf.Max(1, shieldData.dashInterval);
+
+            if (shieldDashCounter >= requiredDashes)
+            {
+                shieldDashCounter = 0;
+                currentShieldData = shieldData;
+                shieldActiveTimer = shieldData.secondaryValue > 0f ? shieldData.secondaryValue : 2f;
+                shieldedEnemiesThisActivation.Clear();
+
+                if (shieldVisualObj != null)
+                {
+                    shieldVisualObj.SetActive(true);
+                }
+            }
+        }
 
         float timePassed = 0f;
         float fireSpawnInterval = 0.1f;
@@ -221,26 +244,6 @@ public class PlayerController : MonoBehaviour
                 nextFireSpawnTime += fireSpawnInterval;
             }
 
-            if (cuttingWindData != null)
-            {
-                float windRadius = cuttingWindData.secondaryValue > 0f ? cuttingWindData.secondaryValue : 1f;
-                int windDamage = (int)cuttingWindData.primaryValue;
-
-                Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, windRadius);
-                foreach (Collider2D hit in hits)
-                {
-                    if (hit.CompareTag("Enemy"))
-                    {
-                        EnemyHealth enemy = hit.GetComponent<EnemyHealth>();
-                        if (enemy != null && !damagedEnemies.Contains(enemy))
-                        {
-                            enemy.TakeDamage(windDamage);
-                            damagedEnemies.Add(enemy);
-                        }
-                    }
-                }
-            }
-
             timePassed += Time.deltaTime;
             yield return null;
         }
@@ -252,6 +255,31 @@ public class PlayerController : MonoBehaviour
 
         gameObject.layer = originalLayer;
         isDashing = false;
+    }
+
+    private void SpawnDashKnives(UpgradeLevelData knifeData)
+    {
+        int knifeCount = Mathf.Max(1, knifeData.extraCount);
+        int knifeDamage = Mathf.Max(1, (int)knifeData.primaryValue);
+        float knifeSize = knifeData.sizeMultiplier > 0f ? knifeData.sizeMultiplier : 1f;
+
+        float angleStep = 360f / knifeCount;
+
+        for (int i = 0; i < knifeCount; i++)
+        {
+            float angle = i * angleStep;
+            Vector2 dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+            Vector3 spawnPos = transform.position + (Vector3)(dir * 0.5f);
+
+            GameObject knife = Instantiate(dashKnifePrefab, spawnPos, Quaternion.identity);
+            Bullet bulletScript = knife.GetComponent<Bullet>();
+
+            if (bulletScript != null)
+            {
+                bulletScript.Fire(dir, 0, 0, null, null, null, null, true, knifeDamage, knifeSize);
+                Destroy(knife, bulletScript.lifeTime + 0.1f);
+            }
+        }
     }
 
     private void PerformGroundSmash(UpgradeLevelData smashData)
