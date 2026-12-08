@@ -4,7 +4,7 @@ public class EnemyHealth : MonoBehaviour
 {
     [Header("Can Ayarları")]
     public int maxHealth = 3;
-    private int currentHealth;
+    protected int currentHealth;
 
     [Header("EXP Düşürme Ayarları")]
     [Tooltip("Bu düşmana özel hazırlanan EXP taşı prefab'ını sürükle")]
@@ -14,14 +14,14 @@ public class EnemyHealth : MonoBehaviour
     [Tooltip("0 = hiç düşmez, 0.35 = %35 ihtimalle düşer, 1 = kesin düşer")]
     public float expDropChance = 0.5f;
 
-    private bool isDead = false;
+    protected bool isDead = false;
 
-    void Start()
+    protected virtual void Start()
     {
         currentHealth = maxHealth;
     }
 
-    public void TakeDamage(int damage)
+    public virtual void TakeDamage(int damage)
     {
         if (isDead) return;
 
@@ -33,7 +33,7 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
-    void Die()
+    protected virtual void Die()
     {
         isDead = true;
 

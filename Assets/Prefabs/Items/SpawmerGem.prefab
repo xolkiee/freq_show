@@ -143,6 +143,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0035af0478f96864197427a4ff74ba84, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  expValue: 1
+  expValue: 3
   magnetRadius: 4
   moveSpeed: 8
