@@ -273,6 +273,8 @@ MonoBehaviour:
   maxAttackRange: 13
   bulletCount: 1
   spreadAngle: 15
+  syncShotWithBeat: 1
+  maxBeatWaitWindow: 0.32
 --- !u!114 &5883820300512885961
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -299,3 +301,8 @@ MonoBehaviour:
   - label: "b\xFCy\xFCk"
     expPrefab: {fileID: 6280799018696684085, guid: f01eed85519c00c4399059d1e66cc8bf, type: 3}
     dropWeight: 20
+  canDropCollectibles: 1
+  healDropChance: 0.01
+  magnetDropChance: 0.006
+  customHealPrefab: {fileID: 0}
+  customMagnetPrefab: {fileID: 0}

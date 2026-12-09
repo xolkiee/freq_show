@@ -187,6 +187,9 @@ MonoBehaviour:
   telegraphDuration: 1.1
   lockDirectionTime: 0.25
   recoveryDuration: 1.2
+  syncDashWithBassBeat: 1
+  maxBassWaitWindow: 0.45
+  bassLinePulseMultiplier: 0.65
   lineWidth: 0.22
   aimLineColor: {r: 0.65, g: 0.05, b: 0.1, a: 0.65}
   lockedLineColor: {r: 1, g: 0.15, b: 0.2, a: 0.95}
@@ -216,6 +219,11 @@ MonoBehaviour:
   - label: "b\xFCy\xFCk"
     expPrefab: {fileID: 6280799018696684085, guid: f01eed85519c00c4399059d1e66cc8bf, type: 3}
     dropWeight: 50
+  canDropCollectibles: 1
+  healDropChance: 0.01
+  magnetDropChance: 0.006
+  customHealPrefab: {fileID: 0}
+  customMagnetPrefab: {fileID: 0}
 --- !u!120 &3098684623290980781
 LineRenderer:
   serializedVersion: 2
