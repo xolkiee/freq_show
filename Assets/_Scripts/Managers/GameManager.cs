@@ -135,25 +135,36 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public int GetAlivePlayerCount()
+    {
+        return alivePlayers;
+    }
+
     public void RegisterPlayer()
     {
         alivePlayers++;
         Debug.Log("Oyuncu kaydedildi. Toplam Canlı Oyuncu: " + alivePlayers);
     }
 
+    public void PlayerRevived()
+    {
+        alivePlayers++;
+        Debug.Log("Takım arkadaşı uyandırıldı! Toplam Canlı Oyuncu: " + alivePlayers);
+    }
+
     public void PlayerDied()
     {
-        alivePlayers--;
-        Debug.Log("Bir oyuncu öldü! Kalan canlı oyuncu: " + alivePlayers);
+        alivePlayers = Mathf.Max(0, alivePlayers - 1);
+        Debug.Log("Bir oyuncu devre dışı kaldı! Kalan canlı oyuncu: " + alivePlayers);
 
         if (alivePlayers <= 0 && currentState != GameState.Victory)
         {
-            Debug.Log("Tüm oyuncular öldü, Game Over tetikleniyor!");
+            Debug.Log("Tüm oyuncular düştü, Game Over tetikleniyor!");
             ChangeState(GameState.GameOver);
         }
         else
         {
-            Debug.Log("Hâlâ savaşan oyuncular var.");
+            Debug.Log("Hâlâ savaşan oyuncular var (takım arkadaşını kaldırabilir).");
         }
     }
 

@@ -146,6 +146,7 @@ public class EnemySpawner : MonoBehaviour
         mainCam = Camera.main;
         nextSpawnTime = Time.time + GetCurrentSpawnInterval();
         nextDifficultyIncrease = Time.time + difficultyIncreaseTimer;
+        CollectibleManager.EnsureInstance();
     }
 
     void Update()

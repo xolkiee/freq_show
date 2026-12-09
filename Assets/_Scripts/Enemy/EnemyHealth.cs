@@ -7,8 +7,8 @@ public class EnemyHealth : MonoBehaviour
     [Serializable]
     public class ExpDropOption
     {
-        public string label;            
-        public GameObject expPrefab;    
+        public string label;
+        public GameObject expPrefab;
 
         [Range(0f, 100f)]
         [Tooltip("Düşme ağırlığı / oranı (Örn: 70, 20, 10)")]
@@ -30,6 +30,18 @@ public class EnemyHealth : MonoBehaviour
 
     [Tooltip("Düşebilecek tüm EXP türlerini ve düşme oranlarını buraya ekle")]
     public List<ExpDropOption> expDropTable = new List<ExpDropOption>();
+
+    [Header("Collectible (Can / Mıknatıs) Düşürme")]
+    public bool canDropCollectibles = true;
+    [Range(0f, 1f)]
+    [Tooltip("Düşman öldüğünde Can (Heal) düşürme olasılığı (0.01 = %1, Mıknatıstan bağımsız hesaplanır)")]
+    public float healDropChance = 0.01f;
+    [Range(0f, 1f)]
+    [Tooltip("Düşman öldüğünde Mıknatıs (Magnet) düşürme olasılığı (0.006 = %0.6, Candan bağımsız hesaplanır)")]
+    public float magnetDropChance = 0.006f;
+    [Tooltip("İsteğe bağlı özel prefab'lar (boş bırakılırsa CollectibleManager varsayılanını kullanır)")]
+    public GameObject customHealPrefab;
+    public GameObject customMagnetPrefab;
 
     protected bool isDead = false;
 
@@ -54,7 +66,26 @@ public class EnemyHealth : MonoBehaviour
     {
         isDead = true;
         SpawnExpGems();
+        TrySpawnCollectibleDrop();
         Destroy(gameObject);
+    }
+
+    protected void TrySpawnCollectibleDrop()
+    {
+        if (!canDropCollectibles || this is BossHealth) return;
+
+        // Can ve Mıknatıs olasılıkları birbirinden tamamen bağımsız olarak kontrol edilir
+        if (UnityEngine.Random.value < healDropChance)
+        {
+            Vector2 healOffset = UnityEngine.Random.insideUnitCircle * 0.35f;
+            CollectibleManager.SpawnCollectible(CollectibleType.Heal, (Vector2)transform.position + healOffset, customHealPrefab);
+        }
+
+        if (UnityEngine.Random.value < magnetDropChance)
+        {
+            Vector2 magnetOffset = UnityEngine.Random.insideUnitCircle * 0.45f;
+            CollectibleManager.SpawnCollectible(CollectibleType.Magnet, (Vector2)transform.position + magnetOffset, customMagnetPrefab);
+        }
     }
 
     protected void SpawnExpGems()

@@ -15,6 +15,18 @@ public static class GameEvents
         OnPlayerDied?.Invoke(playerIndex);
     }
 
+    public static event Action<int> OnPlayerDowned;
+    public static void TriggerPlayerDowned(int playerIndex)
+    {
+        OnPlayerDowned?.Invoke(playerIndex);
+    }
+
+    public static event Action<int> OnPlayerRevived;
+    public static void TriggerPlayerRevived(int playerIndex)
+    {
+        OnPlayerRevived?.Invoke(playerIndex);
+    }
+
     public static event Action<int, int, int> OnHealthChanged;
     public static void TriggerHealthChanged(int playerIndex, int currentHealth, int maxHealth)
     {
