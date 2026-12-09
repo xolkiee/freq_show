@@ -21,6 +21,18 @@ public class BossAI : EnemyAI
     [Range(0f, 1.2f)]
     public float predictionWeight = 1f;      // 1 = tam yön tahmini
 
+    [Header("3. FFT (Müzik) Destekli Frekans Halkası Saldırısı")]
+    [Tooltip("Açıkken belirli sayıda Kick/Bas vuruşunda bir 360 derece ritmik mermi halkası yayar")]
+    public bool enableFftRadialBurst = true;
+    [Min(1)] public int kicksPerRadialBurst = 8;
+    public int radialBurstBulletCount = 10;
+    public float radialBulletSpeed = 8.5f;
+    public int radialBulletDamage = 12;
+    public float radialBurstMinCooldown = 3.2f;
+    [Tooltip("Sub-Bass yoğunluğunda Boss hareket hızının maksimum artış oranı (0.15 = +%15 hız)")]
+    [Range(0f, 0.4f)]
+    public float maxSubBassSpeedBonus = 0.15f;
+
     [Header("Temas Hasarı")]
     public int contactDamage = 10;
     public float contactDamageInterval = 0.8f;
@@ -33,17 +45,36 @@ public class BossAI : EnemyAI
     private float nextFireTime;
     private float nextContactDamageTime;
 
+    private int kickCounter = 0;
+    private float nextRadialBurstAllowedTime = 0f;
+    private float radialAngleStepOffset = 0f;
+    private float targetSubSpeedBonus = 0f;
+    private float currentSubSpeedBonus = 0f;
+
     private Transform trackedPlayer;
     private Vector2 lastPlayerPos;
     private Vector2 estimatedPlayerVelocity;
 
     private int enemyBulletLayer;
 
+    private void OnEnable()
+    {
+        GameEvents.OnKickHit += HandleKickHit;
+        GameEvents.OnSubIntensity += HandleSubIntensity;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.OnKickHit -= HandleKickHit;
+        GameEvents.OnSubIntensity -= HandleSubIntensity;
+    }
+
     protected override void Start()
     {
         base.Start();
         stoppingDistance = stopDistance;
         nextFireTime = Time.time + 0.6f;
+        nextRadialBurstAllowedTime = Time.time + 2f;
         enemyBulletLayer = LayerMask.NameToLayer("EnemyBullet");
 
         bossHealth = GetComponent<BossHealth>();
@@ -63,20 +94,47 @@ public class BossAI : EnemyAI
 
     private void HandlePhase2()
     {
-        // Can %50 altına inince daha da agresifleşir
+        // Can %50 altına inince hem standart saldırıları hem de FFT frekans halkaları yoğunlaşır
         fireInterval *= 0.72f;
         bulletSpeed *= 1.15f;
         chaseSpeed *= 1.15f;
         dodgeCooldown *= 0.75f;
+
+        kicksPerRadialBurst = Mathf.Max(4, Mathf.RoundToInt(kicksPerRadialBurst * 0.65f));
+        radialBurstBulletCount += 4;
+        radialBurstMinCooldown *= 0.8f;
+    }
+
+    private void HandleSubIntensity(float intensity)
+    {
+        float normalized = Mathf.Clamp01(intensity / 55f);
+        targetSubSpeedBonus = normalized * maxSubBassSpeedBonus;
+    }
+
+    private void HandleKickHit()
+    {
+        if (!enableFftRadialBurst || bossBulletPrefab == null) return;
+        if (GameManager.Instance == null || GameManager.Instance.currentState != GameManager.GameState.Playing) return;
+        if (Time.time < nextRadialBurstAllowedTime) return;
+
+        kickCounter++;
+        if (kickCounter >= Mathf.Max(1, kicksPerRadialBurst))
+        {
+            kickCounter = 0;
+            nextRadialBurstAllowedTime = Time.time + radialBurstMinCooldown;
+            FireRadialFrequencyBurst();
+        }
     }
 
     protected override void FixedUpdate()
     {
-        if (playerTarget == null)
+        if (!EnsureValidTarget())
         {
             rb.velocity = Vector2.zero;
             return;
         }
+
+        currentSubSpeedBonus = Mathf.Lerp(currentSubSpeedBonus, targetSubSpeedBonus, Time.fixedDeltaTime * 8f);
 
         UpdatePlayerVelocity();
 
@@ -130,15 +188,16 @@ public class BossAI : EnemyAI
     {
         float dist = Vector2.Distance(transform.position, playerTarget.position);
         Vector2 dir = (playerTarget.position - transform.position).normalized;
+        float effectiveSpeed = chaseSpeed * (1f + currentSubSpeedBonus);
 
         if (dist > stopDistance)
         {
-            rb.velocity = dir * chaseSpeed;
+            rb.velocity = dir * effectiveSpeed;
         }
         else
         {
             Vector2 strafeDir = new Vector2(-dir.y, dir.x);
-            rb.velocity = strafeDir * (chaseSpeed * 0.55f);
+            rb.velocity = strafeDir * (effectiveSpeed * 0.55f);
         }
     }
 
@@ -162,29 +221,22 @@ public class BossAI : EnemyAI
             Vector2 bulletDir = bulletRb.velocity.normalized;
             Vector2 toBoss = bossPos - bulletPos;
 
-            // Merminin boss hizasına gelene kadar kat edeceği ileri mesafe
             float forwardDist = Vector2.Dot(toBoss, bulletDir);
-
-            // Mermi boss'u çoktan geçtiyse yok say
             if (forwardDist < -0.2f) continue;
 
-            // Mermi bu rotayla devam ederse boss'a en yakın geçeceği nokta
             Vector2 closestPoint = bulletPos + bulletDir * forwardDist;
             float perpDist = Vector2.Distance(bossPos, closestPoint);
 
-            // Mermi boss'un merkezine veya köşelerine tehlikeli derecede yakınsa kaç
             if (perpDist <= dodgeDangerRadius)
             {
                 Vector2 perpRight = new Vector2(-bulletDir.y, bulletDir.x);
                 Vector2 perpLeft = -perpRight;
 
-                // Merminin geçeceği noktanın tersi yönünü seç (merminin üstüne atlamasın)
                 Vector2 awayFromLine = bossPos - closestPoint;
                 Vector2 preferredDir;
 
                 if (awayFromLine.sqrMagnitude < 0.02f)
                 {
-                    // Tam ortasına geliyorsa rastgele sağ veya sol seç
                     preferredDir = (Random.value > 0.5f) ? perpRight : perpLeft;
                 }
                 else
@@ -194,7 +246,6 @@ public class BossAI : EnemyAI
 
                 Vector2 alternateDir = -preferredDir;
 
-                // Seçilen yönde duvar (Environment) varsa diğer tarafa kaç
                 if (IsDirectionBlockedByWall(bossPos, preferredDir, 1.8f) && !IsDirectionBlockedByWall(bossPos, alternateDir, 1.8f))
                 {
                     dodgeDirection = alternateDir;
@@ -250,6 +301,44 @@ public class BossAI : EnemyAI
         if (bulletObj.TryGetComponent<EnemyBullet>(out EnemyBullet bullet))
         {
             bullet.Fire(shootDir, bulletSpeed, bulletDamage);
+        }
+    }
+
+    // --- 3. FFT KICK SENKRONLU 360° FREKANS HALKASI ---
+    private void FireRadialFrequencyBurst()
+    {
+        if (EnemyBulletPool.Instance == null || bossBulletPrefab == null) return;
+
+        int count = Mathf.Max(4, radialBurstBulletCount);
+        float angleStep = 360f / count;
+        Vector2 bossPos = transform.position;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject bulletObj = EnemyBulletPool.Instance.GetBullet(bossBulletPrefab);
+            if (bulletObj == null) break;
+
+            float deg = radialAngleStepOffset + (i * angleStep);
+            float rad = deg * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            float rotAngle = deg - 90f;
+
+            bulletObj.transform.position = bossPos;
+            bulletObj.transform.rotation = Quaternion.Euler(0f, 0f, rotAngle);
+            bulletObj.SetActive(true);
+
+            if (bulletObj.TryGetComponent<EnemyBullet>(out EnemyBullet bullet))
+            {
+                bullet.Fire(dir, radialBulletSpeed, radialBulletDamage);
+            }
+        }
+
+        // Her dalgada güvenli koridorların dönmesi için yarım açı kaydır
+        radialAngleStepOffset = (radialAngleStepOffset + (angleStep * 0.5f)) % 360f;
+
+        if (GameFeelManager.Instance != null)
+        {
+            GameFeelManager.Instance.ShakeCamera(0.12f, 0.1f);
         }
     }
 

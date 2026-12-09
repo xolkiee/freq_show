@@ -6,12 +6,40 @@ public class PlayerDamageAura : MonoBehaviour
     [Tooltip("Temel hasar verme aralığı (saniye). speedMultiplier ile hızlanabilir.")]
     public float baseTickInterval = 0.5f;
 
-    [Tooltip("İsteğe bağlı: Aura görseli olacak çocuk obje (ör. halka / ses dalgası)")]
+    [Tooltip("Aura görseli olacak çocuk obje (ör. halka / ses dalgası)")]
     public GameObject auraVisualObj;
+
+    [Header("FFT (Müzik & Bas) Rezonansı")]
+    [Tooltip("Bas yoğunluğu (Sub-Bass) yükseldiğinde aura menzilinin en fazla ne kadar genişleyeceği (0.25 = +%25 yarıçap)")]
+    [Range(0f, 0.6f)]
+    public float maxSubBassRadiusBonus = 0.25f;
+
+    [Tooltip("Kick vurduğunda görsel halkanın anlık ses dalgası sıçrama çarpanı")]
+    [Range(0f, 0.35f)]
+    public float kickPulseBonus = 0.14f;
+
+    public float pulseDecaySpeed = 8f;
 
     private PlayerUpgradeManager upgradeManager;
     private PlayerHealth playerHealth;
     private float tickTimer = 0f;
+
+    private float targetSubBonusRatio = 0f;
+    private float currentSubBonusRatio = 0f;
+    private float currentKickPulse = 0f;
+    private float lastActiveRadius = 2f;
+
+    void OnEnable()
+    {
+        GameEvents.OnSubIntensity += HandleSubIntensity;
+        GameEvents.OnKickHit += HandleKickPulse;
+    }
+
+    void OnDisable()
+    {
+        GameEvents.OnSubIntensity -= HandleSubIntensity;
+        GameEvents.OnKickHit -= HandleKickPulse;
+    }
 
     void Start()
     {
@@ -20,8 +48,27 @@ public class PlayerDamageAura : MonoBehaviour
 
         if (auraVisualObj != null)
         {
+            // Görsel alt objede yanlışlıkla fiziksel/trigger Collider2D varsa kapat (oyuncunun Rigidbody2D'sine birleşip XP toplamasını önler)
+            Collider2D[] childColliders = auraVisualObj.GetComponentsInChildren<Collider2D>(true);
+            foreach (Collider2D col in childColliders)
+            {
+                col.enabled = false;
+            }
+
             auraVisualObj.SetActive(false);
         }
+    }
+
+    private void HandleSubIntensity(float intensity)
+    {
+        // intensity genelde 0 - 60+ aralığında gelir; normalize edip maksimum bonus oranına eşle
+        float normalized = Mathf.Clamp01(intensity / 55f);
+        targetSubBonusRatio = normalized * maxSubBassRadiusBonus;
+    }
+
+    private void HandleKickPulse()
+    {
+        currentKickPulse = kickPulseBonus;
     }
 
     void Update()
@@ -44,13 +91,19 @@ public class PlayerDamageAura : MonoBehaviour
             return;
         }
 
-        float radius = auraData.secondaryValue > 0f ? auraData.secondaryValue : 2f;
+        currentSubBonusRatio = Mathf.Lerp(currentSubBonusRatio, targetSubBonusRatio, Time.deltaTime * 10f);
+        currentKickPulse = Mathf.MoveTowards(currentKickPulse, 0f, Time.deltaTime * pulseDecaySpeed * 0.2f);
 
-        // Görsel objeyi aktif et ve yarıçapa göre boyutlandır
+        float baseRadius = auraData.secondaryValue > 0f ? auraData.secondaryValue : 2f;
+        // Bas frekansı yükseldiğinde hem görsel hem gerçek hasar yarıçapı genişler
+        float effectiveDamageRadius = baseRadius * (1f + currentSubBonusRatio);
+        float visualRadius = baseRadius * (1f + currentSubBonusRatio + currentKickPulse);
+        lastActiveRadius = effectiveDamageRadius;
+
         if (auraVisualObj != null)
         {
             if (!auraVisualObj.activeSelf) auraVisualObj.SetActive(true);
-            float diameter = radius * 2f;
+            float diameter = visualRadius * 2f;
             auraVisualObj.transform.localScale = new Vector3(diameter, diameter, 1f);
         }
 
@@ -62,7 +115,7 @@ public class PlayerDamageAura : MonoBehaviour
         if (tickTimer <= 0f)
         {
             tickTimer = currentInterval;
-            DealAuraDamage(auraData, radius);
+            DealAuraDamage(auraData, effectiveDamageRadius);
         }
     }
 
@@ -95,10 +148,9 @@ public class PlayerDamageAura : MonoBehaviour
         }
     }
 
-    // Scene ekranında aura menzilini görmek için
     void OnDrawGizmosSelected()
     {
         Gizmos.color = new Color(0.2f, 0.8f, 1f, 0.35f);
-        Gizmos.DrawWireSphere(transform.position, 2.5f);
+        Gizmos.DrawWireSphere(transform.position, lastActiveRadius);
     }
 }

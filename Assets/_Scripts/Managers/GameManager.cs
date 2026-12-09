@@ -3,21 +3,28 @@ using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+using TMPro;
 
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    public enum GameState { Lobby, Playing, LevelUp, GameOver }
+    public enum GameState { Lobby, Playing, LevelUp, GameOver, Victory }
     public GameState currentState;
 
     private int alivePlayers = 0;
 
     [Header("UI Panelleri")]
-    public GameObject gameOverUI; // Game Over ekraný paneli
+    public GameObject gameOverUI;
 
-    [Tooltip("GameOver panelindeki 'Yeniden Baþlat' butonunun GameObject'ini buraya sürükleyin")]
+    [Tooltip("GameOver panelindeki 'Yeniden BaÅŸlat' butonunun GameObject'ini buraya sÃ¼rÃ¼kleyin")]
     public GameObject restartButtonObj;
+
+    [Header("Zafer (Demo BitiÅŸ) UI (Opsiyonel)")]
+    [Tooltip("Ã–zel zafer paneli varsa atayÄ±n; boÅŸ bÄ±rakÄ±lÄ±rsa GameOver paneli 'DEMO TAMAMLANDI' baÅŸlÄ±ÄŸÄ±yla kullanÄ±lÄ±r")]
+    public GameObject victoryUI;
+    public GameObject victoryButtonObj;
 
     void Awake()
     {
@@ -30,6 +37,11 @@ public class GameManager : MonoBehaviour
         if (gameOverUI != null)
         {
             gameOverUI.SetActive(false);
+        }
+
+        if (victoryUI != null)
+        {
+            victoryUI.SetActive(false);
         }
 
         ChangeState(GameState.Lobby);
@@ -57,70 +69,91 @@ public class GameManager : MonoBehaviour
                 break;
 
             case GameState.GameOver:
-                Time.timeScale = 0f;
-
-                Debug.Log(">>> KOD GAME OVER DURUMUNA GÝRDÝ! Panel açýlýyor...");
-                if (gameOverUI != null)
-                {
-                    gameOverUI.SetActive(true);
-                }
-                else
-                {
-                    Debug.LogWarning(">>> DIKKAT: gameOverUI boþ býrakýlmýþ! Ýsimle aranýyor...");
-                    GameObject foundPanel = GameObject.Find("GameOverPanel");
-                    if (foundPanel != null) foundPanel.SetActive(true);
-                    else Debug.LogError(">>> HATA: Sahnede 'GameOverPanel' adýnda bir nesne bulunamadý!");
-                }
-
-                // 1. Tüm aktif oyuncularý "UI" kontrol haritasýna geçir
-                foreach (var playerInput in PlayerInput.all)
-                {
-                    if (playerInput != null)
-                    {
-                        playerInput.SwitchCurrentActionMap("UI");
-                    }
-                }
-
-                // 2. Tüm MultiplayerEventSystem'lerin odaðýný Yeniden Baþlat butonuna kilitle
-                if (restartButtonObj != null)
-                {
-                    var multiEventSystems = FindObjectsByType<MultiplayerEventSystem>(FindObjectsSortMode.None);
-                    foreach (var mes in multiEventSystems)
-                    {
-                        mes.SetSelectedGameObject(null);
-                        mes.SetSelectedGameObject(restartButtonObj);
-                    }
-
-                    // Yedek: Sahnede standart EventSystem varsa ona da odak ver
-                    if (EventSystem.current != null)
-                    {
-                        EventSystem.current.SetSelectedGameObject(null);
-                        EventSystem.current.SetSelectedGameObject(restartButtonObj);
-                    }
-                }
+                ShowEndScreen(isVictory: false);
                 break;
+
+            case GameState.Victory:
+                ShowEndScreen(isVictory: true);
+                break;
+        }
+    }
+
+    private void ShowEndScreen(bool isVictory)
+    {
+        Time.timeScale = 0f;
+
+        GameObject panelToOpen = (isVictory && victoryUI != null) ? victoryUI : gameOverUI;
+        GameObject buttonToFocus = (isVictory && victoryUI != null && victoryButtonObj != null) ? victoryButtonObj : restartButtonObj;
+
+        if (panelToOpen == null)
+        {
+            panelToOpen = GameObject.Find("GameOverPanel");
+        }
+
+        if (panelToOpen != null)
+        {
+            // EÄŸer Ã¶zel bir victoryUI yoksa ve ortak panel kullanÄ±lÄ±yorsa baÅŸlÄ±k metnini duruma gÃ¶re gÃ¼ncelle
+            if (victoryUI == null)
+            {
+                TMP_Text[] texts = panelToOpen.GetComponentsInChildren<TMP_Text>(true);
+                foreach (TMP_Text t in texts)
+                {
+                    // Buton iÃ§indeki yazÄ±yÄ± ("Yeniden BaÅŸlat" vb.) deÄŸiÅŸtirmemek iÃ§in Ã¼zerinde Button olan hiyerarÅŸiyi atla
+                    if (t.GetComponentInParent<Button>() != null) continue;
+                    t.text = isVictory ? "TEBRIKLER! DEMO TAMAMLANDI." : "OYUN BITTI.";
+                    break;
+                }
+            }
+
+            panelToOpen.SetActive(true);
+        }
+
+        // 1. TÃ¼m aktif oyuncularÄ± "UI" kontrol haritasÄ±na geÃ§ir
+        foreach (var playerInput in PlayerInput.all)
+        {
+            if (playerInput != null)
+            {
+                playerInput.SwitchCurrentActionMap("UI");
+            }
+        }
+
+        // 2. TÃ¼m MultiplayerEventSystem'lerin odaÄŸÄ±nÄ± Yeniden BaÅŸlat butonuna kilitle
+        if (buttonToFocus != null)
+        {
+            var multiEventSystems = FindObjectsByType<MultiplayerEventSystem>(FindObjectsSortMode.None);
+            foreach (var mes in multiEventSystems)
+            {
+                mes.SetSelectedGameObject(null);
+                mes.SetSelectedGameObject(buttonToFocus);
+            }
+
+            if (EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(buttonToFocus);
+            }
         }
     }
 
     public void RegisterPlayer()
     {
         alivePlayers++;
-        Debug.Log("Oyuncu kaydedildi. Toplam Canlý Oyuncu: " + alivePlayers);
+        Debug.Log("Oyuncu kaydedildi. Toplam CanlÄ± Oyuncu: " + alivePlayers);
     }
 
     public void PlayerDied()
     {
         alivePlayers--;
-        Debug.Log("Bir oyuncu öldü! Kalan canlý oyuncu: " + alivePlayers);
+        Debug.Log("Bir oyuncu Ã¶ldÃ¼! Kalan canlÄ± oyuncu: " + alivePlayers);
 
-        if (alivePlayers <= 0)
+        if (alivePlayers <= 0 && currentState != GameState.Victory)
         {
-            Debug.Log("Tüm oyuncular öldü, Game Over tetikleniyor!");
+            Debug.Log("TÃ¼m oyuncular Ã¶ldÃ¼, Game Over tetikleniyor!");
             ChangeState(GameState.GameOver);
         }
         else
         {
-            Debug.Log("Hâlâ savaþan oyuncular var.");
+            Debug.Log("HÃ¢lÃ¢ savaÅŸan oyuncular var.");
         }
     }
 

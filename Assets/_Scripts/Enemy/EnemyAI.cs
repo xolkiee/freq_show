@@ -37,6 +37,16 @@ public class EnemyAI : MonoBehaviour
         playerTarget = nearest;
     }
 
+    protected bool EnsureValidTarget()
+    {
+        if (playerTarget != null && (!playerTarget.gameObject.activeInHierarchy || !playerTarget.CompareTag("Player")))
+        {
+            FindNearestPlayer();
+        }
+
+        return playerTarget != null;
+    }
+
     protected virtual void FixedUpdate()
     {
         if (knockbackTimer > 0)
@@ -45,7 +55,7 @@ public class EnemyAI : MonoBehaviour
             return;
         }
 
-        if (playerTarget == null)
+        if (!EnsureValidTarget())
         {
             rb.velocity = Vector2.zero;
             return;

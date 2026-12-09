@@ -5,33 +5,42 @@ public class AudioAnalyzer : MonoBehaviour
     private AudioSource audioSource;
     public float[] samples = new float[512];
 
-    [Header("1. Sub-Bass Ayarlarý (20Hz - 60Hz)")]
+    [Header("1. Sub-Bass AyarlarÄ± (20Hz - 60Hz)")]
     public float subMin = 20f;
     public float subMax = 60f;
     public float subThreshold = 15f;
 
-    [Header("2. Kick Ayarlarý (110Hz - 180Hz)")]
-    public float kickMin = 110f;
+    [Header("2. Kick / Bas GÃ¶vde AyarlarÄ± (70Hz - 180Hz)")]
+    public float kickMin = 75f;
     public float kickMax = 180f;
     public float kickThreshold = 35f;
     public float kickCooldown = 0.15f;
+    [Tooltip("Sahnede eski 110Hz kayÄ±tlÄ± olsa bile 60Hz-110Hz arasÄ±ndaki ana kick gÃ¶vdesini de analize dahil eder")]
+    public bool includeLowKickBody = true;
+    public float lowKickBodyMinHz = 70f;
     private float nextKickTime;
 
-    [Header("3. Hi-Hat Ayarlarý (7500Hz - 10500Hz)")]
-    // Aðý çok daha dar ve spesifik bir alana çektik
+    [Header("3. Hi-Hat AyarlarÄ± (7500Hz - 10500Hz)")]
     public float hihatMin = 7500f;
     public float hihatMax = 10500f;
-    public float hihatThreshold = 8f; // Aralýðý daralttýðýmýz için eþiði düþürdük
-    public float hihatCooldown = 0.05f; // 16'lýk ve 32'lik seri vuruþlar için hala çok kýsa
+    public float hihatThreshold = 8f;
+    public float hihatCooldown = 0.05f;
     private float nextHiHatTime;
 
     void Start()
     {
         audioSource = GetComponent<AudioSource>();
+        if (audioSource == null && MusicManager.Instance != null)
+        {
+            audioSource = MusicManager.Instance.musicSource;
+        }
     }
 
     void Update()
     {
+        if (audioSource == null || !audioSource.isPlaying)
+            return;
+
         audioSource.GetSpectrumData(samples, 0, FFTWindow.BlackmanHarris);
 
         // --- SUB-BASS ---
@@ -45,8 +54,9 @@ public class AudioAnalyzer : MonoBehaviour
             GameEvents.TriggerSubIntensity(0f);
         }
 
-        // --- KICK ---
-        float kickPeak = GetFrequencyBandPeak(kickMin, kickMax) * 100f;
+        // --- KICK (60-110Hz kÃ¶r noktasÄ±nÄ± da kapsar) ---
+        float effectiveKickMin = includeLowKickBody ? Mathf.Min(kickMin, lowKickBodyMinHz) : kickMin;
+        float kickPeak = GetFrequencyBandPeak(effectiveKickMin, kickMax) * 100f;
         if (kickPeak > kickThreshold && Time.time > nextKickTime)
         {
             GameEvents.TriggerKickHit();

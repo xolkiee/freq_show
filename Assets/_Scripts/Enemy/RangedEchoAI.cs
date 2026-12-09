@@ -28,8 +28,31 @@ public class RangedEchoAI : EnemyAI
     public int bulletCount = 1;
     public float spreadAngle = 15f;
 
+    [Header("FFT (Beat) Senkronizasyonu")]
+    [Tooltip("Açıkken uyarı halkası kapandığında mermiyi sıradaki ilk beat (Kick veya Hi-Hat) vuruşuyla ateşler")]
+    public bool syncShotWithBeat = true;
+    public float maxBeatWaitWindow = 0.32f;
+
     private float nextAttackTime;
     private bool isChargingAttack = false;
+    private bool beatReceived = false;
+
+    private void OnEnable()
+    {
+        GameEvents.OnKickHit += HandleBeatHit;
+        GameEvents.OnHiHatHit += HandleBeatHit;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.OnKickHit -= HandleBeatHit;
+        GameEvents.OnHiHatHit -= HandleBeatHit;
+    }
+
+    private void HandleBeatHit()
+    {
+        beatReceived = true;
+    }
 
     protected override void Start()
     {
@@ -50,7 +73,7 @@ public class RangedEchoAI : EnemyAI
             return;
         }
 
-        if (playerTarget == null)
+        if (!EnsureValidTarget())
         {
             rb.velocity = Vector2.zero;
             return;
@@ -109,6 +132,19 @@ public class RangedEchoAI : EnemyAI
             yield return null;
         }
 
+        // Halka merkeze kapandıktan sonra sıradaki beat vuruşuyla senkron ateşle
+        if (syncShotWithBeat && maxBeatWaitWindow > 0f)
+        {
+            beatReceived = false;
+            float waitElapsed = 0f;
+
+            while (!beatReceived && waitElapsed < maxBeatWaitWindow)
+            {
+                waitElapsed += Time.deltaTime;
+                yield return null;
+            }
+        }
+
         if (telegraphRing != null)
         {
             telegraphRing.gameObject.SetActive(false);
@@ -121,8 +157,8 @@ public class RangedEchoAI : EnemyAI
     }
 
     private void FireBullets()
-   {
-        if (rangedBulletPrefab == null || playerTarget == null) return;
+    {
+        if (rangedBulletPrefab == null || !EnsureValidTarget()) return;
 
         Vector3 spawnPos = (firePoint != null) ? firePoint.position : transform.position;
         Vector2 dir = (playerTarget.position - spawnPos).normalized;
