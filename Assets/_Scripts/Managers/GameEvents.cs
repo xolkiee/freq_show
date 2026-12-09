@@ -2,32 +2,26 @@ using System;
 
 public static class GameEvents
 {
-    // --- KÝMLÝKLENDÝRÝLMÝÞ (CO-OP) CAN VE HASAR KANALLARI ---
-
-    // Sadece hasar gerçekten alýndýðýnda (Dash atýlmýyorsa) tetiklenir (Kamera titremesi vs. için)
-    // Parametreler: playerIndex, damageAmount
+    // --- KÄ°MLÄ°KLENDÄ°RÄ°LMÄ°Åž (CO-OP) CAN VE HASAR KANALLARI ---
     public static event Action<int, int> OnPlayerDamaged;
     public static void TriggerPlayerDamaged(int playerIndex, int damageAmount)
     {
         OnPlayerDamaged?.Invoke(playerIndex, damageAmount);
     }
 
-    // Parametre: playerIndex
     public static event Action<int> OnPlayerDied;
     public static void TriggerPlayerDied(int playerIndex)
     {
         OnPlayerDied?.Invoke(playerIndex);
     }
 
-    // UI (Can Barý) Güncellemesi
-    // Parametreler: playerIndex, currentHealth, maxHealth
     public static event Action<int, int, int> OnHealthChanged;
     public static void TriggerHealthChanged(int playerIndex, int currentHealth, int maxHealth)
     {
         OnHealthChanged?.Invoke(playerIndex, currentHealth, maxHealth);
     }
 
-    // --- MÜZÝK VE RÝTÝM KANALLARI (Deðiþmedi) ---
+    // --- MÃœZÄ°K, RÄ°TÄ°M VE ARENA Ä°LERLEME KANALLARI ---
     public static event Action OnKickHit;
     public static void TriggerKickHit() => OnKickHit?.Invoke();
 
@@ -36,4 +30,12 @@ public static class GameEvents
 
     public static event Action<float> OnSubIntensity;
     public static void TriggerSubIntensity(float intensity) => OnSubIntensity?.Invoke(intensity);
+
+    // Arena ÅŸarkÄ±sÄ±nÄ±n ilerleme oranÄ± (0.0 -> 1.0)
+    public static event Action<float> OnArenaTrackProgress;
+    public static void TriggerArenaTrackProgress(float progress01) => OnArenaTrackProgress?.Invoke(progress01);
+
+    // Arena ÅŸarkÄ±sÄ± tamamlandÄ±ÄŸÄ±nda (Boss savaÅŸÄ±na geÃ§iÅŸ tetikleyicisi)
+    public static event Action OnArenaTrackFinished;
+    public static void TriggerArenaTrackFinished() => OnArenaTrackFinished?.Invoke();
 }

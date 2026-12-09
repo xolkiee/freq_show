@@ -32,6 +32,14 @@ public class ChargerAI : EnemyAI
     public float lockDirectionTime = 0.25f;// Atılmadan kaç saniye önce yönün kilitleneceği
     public float recoveryDuration = 1.2f;  // Hücum sonrası yorgun bekleme süresi
 
+    [Header("FFT (Bas) Senkronizasyonu")]
+    [Tooltip("Açıkken uyarı süresi dolduğunda sıradaki ilk Bas/Kick vuruşunu yakalayıp tam beat üzerinde atılır")]
+    public bool syncDashWithBassBeat = true;
+    [Tooltip("Şarkının sakin (bassız) anlarında sonsuza kadar beklememesi için maksimum beat bekleme penceresi (sn)")]
+    public float maxBassWaitWindow = 0.45f;
+    [Tooltip("Bas yoğunluğuna göre uyarı çizgisinin kalınlık titreşimi")]
+    public float bassLinePulseMultiplier = 0.65f;
+
     [Header("Uyarı Çizgisi Görünümü")]
     public float lineWidth = 0.22f;
     public Color aimLineColor = new Color(0.65f, 0.05f, 0.1f, 0.65f);   // Koyu kızıl
@@ -43,8 +51,37 @@ public class ChargerAI : EnemyAI
     private float nextChargeTime;
     private float nextContactDamageTime;
 
+    private bool bassBeatSignal = false;
+    private float currentSubNormalized = 0f;
+
     // Aynı dash sırasında tek oyuncuya kare başına 60 kez hasar vermeyi önler
     private HashSet<GameObject> hitPlayersThisDash = new HashSet<GameObject>();
+
+    private void OnEnable()
+    {
+        GameEvents.OnKickHit += HandleKickHit;
+        GameEvents.OnSubIntensity += HandleSubIntensity;
+    }
+
+    private void OnDisable()
+    {
+        GameEvents.OnKickHit -= HandleKickHit;
+        GameEvents.OnSubIntensity -= HandleSubIntensity;
+    }
+
+    private void HandleKickHit()
+    {
+        bassBeatSignal = true;
+    }
+
+    private void HandleSubIntensity(float intensity)
+    {
+        currentSubNormalized = Mathf.Clamp01(intensity / 55f);
+        if (intensity >= 24f)
+        {
+            bassBeatSignal = true;
+        }
+    }
 
     protected override void Start()
     {
@@ -69,7 +106,7 @@ public class ChargerAI : EnemyAI
             return;
         }
 
-        if (playerTarget == null)
+        if (!EnsureValidTarget())
         {
             if (currentState == ChargerState.Chasing)
                 rb.velocity = Vector2.zero;
@@ -118,6 +155,16 @@ public class ChargerAI : EnemyAI
         // 1. AŞAMA: TELEGRAPH (UYARI ÇİZGİSİ)
         currentState = ChargerState.Telegraphing;
         rb.velocity = Vector2.zero;
+
+        if (EnsureValidTarget())
+        {
+            lockedDirection = (playerTarget.position - transform.position).normalized;
+        }
+        else
+        {
+            lockedDirection = transform.up;
+        }
+
         lineRenderer.enabled = true;
         lineRenderer.startColor = aimLineColor;
         lineRenderer.endColor = aimLineColor;
@@ -131,7 +178,7 @@ public class ChargerAI : EnemyAI
             elapsed += Time.deltaTime;
 
             // Son lockDirectionTime saniyeye kadar oyuncuyu takip et, sonra yönü kilitle
-            if (elapsed <= aimPhaseDuration && playerTarget != null)
+            if (elapsed <= aimPhaseDuration && EnsureValidTarget())
             {
                 lockedDirection = (playerTarget.position - transform.position).normalized;
                 float angle = Mathf.Atan2(lockedDirection.y, lockedDirection.x) * Mathf.Rad2Deg - 90f;
@@ -144,12 +191,30 @@ public class ChargerAI : EnemyAI
                 lineRenderer.endColor = lockedLineColor;
             }
 
+            ApplyBassPulseToLine();
             UpdateTelegraphLine(maxDashDistance);
             yield return null;
         }
 
+        // 1.5 AŞAMA: BAS VURUŞUYLA SENKRON FIRLAMA PENCERESİ
+        if (syncDashWithBassBeat && maxBassWaitWindow > 0f)
+        {
+            bassBeatSignal = false;
+            float waitElapsed = 0f;
+
+            while (!bassBeatSignal && waitElapsed < maxBassWaitWindow)
+            {
+                waitElapsed += Time.deltaTime;
+                ApplyBassPulseToLine();
+                UpdateTelegraphLine(maxDashDistance);
+                yield return null;
+            }
+        }
+
         // 2. AŞAMA: DASH (HÜCUM)
         lineRenderer.enabled = false;
+        lineRenderer.startWidth = lineWidth;
+        lineRenderer.endWidth = lineWidth;
         hitPlayersThisDash.Clear();
         currentState = ChargerState.Dashing;
 
@@ -168,6 +233,13 @@ public class ChargerAI : EnemyAI
 
         nextChargeTime = Time.time + chargeCooldown;
         currentState = ChargerState.Chasing;
+    }
+
+    private void ApplyBassPulseToLine()
+    {
+        float dynamicWidth = lineWidth * (1f + (currentSubNormalized * bassLinePulseMultiplier));
+        lineRenderer.startWidth = dynamicWidth;
+        lineRenderer.endWidth = dynamicWidth;
     }
 
     private void UpdateTelegraphLine(float maxDistance)

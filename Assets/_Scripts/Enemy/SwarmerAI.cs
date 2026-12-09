@@ -44,7 +44,7 @@ public class SwarmerAI : EnemyAI
             return;
         }
 
-        if (playerTarget == null)
+        if (!EnsureValidTarget())
         {
             rb.velocity = Vector2.zero;
             return;
