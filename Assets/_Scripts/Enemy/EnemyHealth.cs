@@ -1,18 +1,35 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class EnemyHealth : MonoBehaviour
 {
+    [Serializable]
+    public class ExpDropOption
+    {
+        public string label;            
+        public GameObject expPrefab;    
+
+        [Range(0f, 100f)]
+        [Tooltip("Düşme ağırlığı / oranı (Örn: 70, 20, 10)")]
+        public float dropWeight = 50f;
+    }
+
     [Header("Can Ayarları")]
     public int maxHealth = 3;
     protected int currentHealth;
 
     [Header("EXP Düşürme Ayarları")]
-    [Tooltip("Bu düşmana özel hazırlanan EXP taşı prefab'ını sürükle")]
-    public GameObject expGemPrefab;
-
     [Range(0f, 1f)]
-    [Tooltip("0 = hiç düşmez, 0.35 = %35 ihtimalle düşer, 1 = kesin düşer")]
-    public float expDropChance = 0.5f;
+    [Tooltip("Düşmandan herhangi bir EXP taşı düşme ihtimali (1 = kesin düşer, 0.5 = %50 ihtimal)")]
+    public float overallDropChance = 1f;
+
+    [Tooltip("Aynı anda kaç adet EXP taşı saçılacağı (Normal düşmanlar için 1-1, Tank/Boss için 3-5 yapabilirsin)")]
+    public int minDropCount = 1;
+    public int maxDropCount = 1;
+
+    [Tooltip("Düşebilecek tüm EXP türlerini ve düşme oranlarını buraya ekle")]
+    public List<ExpDropOption> expDropTable = new List<ExpDropOption>();
 
     protected bool isDead = false;
 
@@ -36,12 +53,58 @@ public class EnemyHealth : MonoBehaviour
     protected virtual void Die()
     {
         isDead = true;
+        SpawnExpGems();
+        Destroy(gameObject);
+    }
 
-        if (expGemPrefab != null && Random.value <= expDropChance)
+    protected void SpawnExpGems()
+    {
+        if (expDropTable == null || expDropTable.Count == 0) return;
+        if (UnityEngine.Random.value > overallDropChance) return;
+
+        // Listedeki tüm ağırlıkları topla (toplam 100 olmak zorunda değil, oranlar otomatik hesaplanır)
+        float totalWeight = 0f;
+        for (int i = 0; i < expDropTable.Count; i++)
         {
-            Instantiate(expGemPrefab, transform.position, Quaternion.identity);
+            if (expDropTable[i].expPrefab != null && expDropTable[i].dropWeight > 0f)
+            {
+                totalWeight += expDropTable[i].dropWeight;
+            }
         }
 
-        Destroy(gameObject);
+        if (totalWeight <= 0f) return;
+
+        int count = UnityEngine.Random.Range(Mathf.Max(1, minDropCount), Mathf.Max(minDropCount, maxDropCount) + 1);
+
+        for (int c = 0; c < count; c++)
+        {
+            GameObject selectedPrefab = PickWeightedExp(totalWeight);
+            if (selectedPrefab != null)
+            {
+                // Birden fazla taş düşerse üst üste binmemeleri için hafifçe etrafa saç
+                Vector2 scatter = (count > 1) ? UnityEngine.Random.insideUnitCircle * 0.45f : Vector2.zero;
+                Instantiate(selectedPrefab, (Vector2)transform.position + scatter, Quaternion.identity);
+            }
+        }
+    }
+
+    private GameObject PickWeightedExp(float totalWeight)
+    {
+        float roll = UnityEngine.Random.Range(0f, totalWeight);
+        float cumulative = 0f;
+
+        for (int i = 0; i < expDropTable.Count; i++)
+        {
+            ExpDropOption option = expDropTable[i];
+            if (option.expPrefab == null || option.dropWeight <= 0f) continue;
+
+            cumulative += option.dropWeight;
+            if (roll <= cumulative)
+            {
+                return option.expPrefab;
+            }
+        }
+
+        return null;
     }
 }

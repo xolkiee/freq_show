@@ -201,6 +201,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be2aa247b154ee941b2405de1f3b3da4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 20
-  expGemPrefab: {fileID: 6280799018696684085, guid: b7306fc7c4e4f974ead4b306d1cc03c7, type: 3}
-  expDropChance: 0.21
+  maxHealth: 17
+  overallDropChance: 1
+  minDropCount: 1
+  maxDropCount: 1
+  expDropTable:
+  - label: "k\xFC\xE7\xFCk"
+    expPrefab: {fileID: 6280799018696684085, guid: b7306fc7c4e4f974ead4b306d1cc03c7, type: 3}
+    dropWeight: 75
+  - label: orta
+    expPrefab: {fileID: 6280799018696684085, guid: ba740149d4c8ccf48bef77d2c8417d7a, type: 3}
+    dropWeight: 15
+  - label: "b\xFCy\xFCk"
+    expPrefab: {fileID: 6280799018696684085, guid: f01eed85519c00c4399059d1e66cc8bf, type: 3}
+    dropWeight: 10

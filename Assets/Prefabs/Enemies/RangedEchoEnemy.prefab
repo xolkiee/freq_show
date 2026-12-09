@@ -286,5 +286,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   maxHealth: 40
-  expGemPrefab: {fileID: 6280799018696684085, guid: ba740149d4c8ccf48bef77d2c8417d7a, type: 3}
-  expDropChance: 0.6
+  overallDropChance: 0.804
+  minDropCount: 1
+  maxDropCount: 1
+  expDropTable:
+  - label: "k\xFC\xE7\xFCk"
+    expPrefab: {fileID: 6280799018696684085, guid: b7306fc7c4e4f974ead4b306d1cc03c7, type: 3}
+    dropWeight: 30
+  - label: orta
+    expPrefab: {fileID: 6280799018696684085, guid: ba740149d4c8ccf48bef77d2c8417d7a, type: 3}
+    dropWeight: 50
+  - label: "b\xFCy\xFCk"
+    expPrefab: {fileID: 6280799018696684085, guid: f01eed85519c00c4399059d1e66cc8bf, type: 3}
+    dropWeight: 20
