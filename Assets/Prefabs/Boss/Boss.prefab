@@ -173,8 +173,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   maxHealth: 400
-  expGemPrefab: {fileID: 0}
-  expDropChance: 0.5
+  overallDropChance: 1
+  minDropCount: 1
+  maxDropCount: 1
+  expDropTable: []
   phase2HealthRatio: 0.5
   bossSprite: {fileID: 0}
   hitFlashColor: {r: 1, g: 0.4, b: 0.8, a: 1}
@@ -192,20 +194,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 564a25b6676f9a9499596732e5a89fc3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 5
+  moveSpeed: 10
   stoppingDistance: 3
   playerTarget: {fileID: 0}
-  chaseSpeed: 4.8
+  chaseSpeed: 5
   stopDistance: 2.2
-  dodgeDetectRadius: 4
+  targetSwitchMargin: 0.75
+  dodgeDetectRadius: 10
   dodgeDangerRadius: 2
-  dodgeSpeed: 7
+  dodgeSpeed: 4
   dodgeDuration: 0.22
-  dodgeCooldown: 0.75
+  dodgeCooldown: 1.15
   bossBulletPrefab: {fileID: 3103807282931333848, guid: 29e37101d70f63043a32e2d7f66c14ec, type: 3}
   fireInterval: 0.65
   bulletSpeed: 13
   bulletDamage: 15
   predictionWeight: 1
+  maxPredictionTime: 1.1
+  enableFftRadialBurst: 1
+  kicksPerRadialBurst: 8
+  radialBurstBulletCount: 10
+  radialBulletSpeed: 8.5
+  radialBulletDamage: 12
+  radialBurstMinCooldown: 3.2
+  maxSubBassSpeedBonus: 0.15
   contactDamage: 10
   contactDamageInterval: 0.8

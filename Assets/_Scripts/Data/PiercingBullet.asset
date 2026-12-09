@@ -20,21 +20,21 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 16c433db77bdf224e8d58df145b4368d, type: 2}
   levels:
   - primaryValue: 1
-    secondaryValue: 0
+    secondaryValue: 0.7
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 2
-    secondaryValue: 0
+    secondaryValue: 0.8
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 4
-    secondaryValue: 0
+    secondaryValue: 0.9
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0

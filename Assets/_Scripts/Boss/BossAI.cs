@@ -2,24 +2,27 @@ using UnityEngine;
 
 public class BossAI : EnemyAI
 {
-    [Header("Agresif Hareket Ayarları")]
-    public float chaseSpeed = 4.8f;          // Üstüne yürüme hızı
-    public float stopDistance = 2.2f;        // Oyuncunun dibinde duracağı mesafe
+    [Header("Agresif Hareket ve Hedefleme")]
+    public float chaseSpeed = 5.2f;              // Üstüne yürüme hızı
+    public float stopDistance = 2.0f;            // Oyuncunun dibinde duracağı mesafe
+    [Tooltip("2 kişilik oyunda diğer oyuncunun ne kadar daha yakın olması gerektiğini belirler")]
+    public float targetSwitchMargin = 0.75f;
 
-    [Header("1. Gelişmiş Mermiden Kaçma (Dodge)")]
-    public float dodgeDetectRadius = 6f;     // Yaklaşan mermiyi algılama menzili
-    public float dodgeDangerRadius = 2.3f;   // Mermi boss'un merkezine bu mesafeden yakın geçecekse kaçar (köşeler dahil)
-    public float dodgeSpeed = 11.5f;         // Yan kaçış hızı
-    public float dodgeDuration = 0.22f;      // Kaçış hamlesinin süresi
-    public float dodgeCooldown = 0.45f;      // İki kaçış arası bekleme (düşük = daha sık kaçar)
+    [Header("1. Sadece Sağa/Sola Mermiden Kaçma")]
+    public float dodgeDetectRadius = 4.6f;       // Yaklaşan mermiyi algılama menzili
+    public float dodgeDangerRadius = 1.65f;      // Mermi bu mesafeden yakın geçecekse yan adım atar
+    public float dodgeSpeed = 10.5f;             // Yan kaçış hızı
+    public float dodgeDuration = 0.18f;          // Yan adım süresi
+    public float dodgeCooldown = 1.15f;          // İki kaçış arası bekleme (sürekli kaçmayı önler)
 
-    [Header("2. Hızlı ve Öngörülü Ateş Etme")]
+    [Header("2. Yüksek İsabetli Öngörülü Ateş")]
     public GameObject bossBulletPrefab;
-    public float fireInterval = 0.65f;       // Ateş etme sıklığı
-    public float bulletSpeed = 13f;          // Boss mermisinin hızı
-    public int bulletDamage = 15;            // Boss mermisinin vereceği hasar
+    public float fireInterval = 0.65f;           // Ateş etme sıklığı
+    public float bulletSpeed = 14f;              // Boss mermisinin hızı
+    public int bulletDamage = 15;                // Boss mermisinin vereceği hasar
     [Range(0f, 1.2f)]
-    public float predictionWeight = 1f;      // 1 = tam yön tahmini
+    public float predictionWeight = 1f;          // 1 = tam kesişim tahmini
+    public float maxPredictionTime = 1.1f;       // Çok uzak mesafede aşırı sapmayı önleyen üst sınır
 
     [Header("3. FFT (Müzik) Destekli Frekans Halkası Saldırısı")]
     [Tooltip("Açıkken belirli sayıda Kick/Bas vuruşunda bir 360 derece ritmik mermi halkası yayar")]
@@ -44,6 +47,7 @@ public class BossAI : EnemyAI
     private float nextDodgeTime;
     private float nextFireTime;
     private float nextContactDamageTime;
+    private float nextTargetScanTime;
 
     private int kickCounter = 0;
     private float nextRadialBurstAllowedTime = 0f;
@@ -53,7 +57,7 @@ public class BossAI : EnemyAI
 
     private Transform trackedPlayer;
     private Vector2 lastPlayerPos;
-    private Vector2 estimatedPlayerVelocity;
+    private Vector2 smoothedPlayerVelocity;
 
     private int enemyBulletLayer;
 
@@ -94,11 +98,10 @@ public class BossAI : EnemyAI
 
     private void HandlePhase2()
     {
-        // Can %50 altına inince hem standart saldırıları hem de FFT frekans halkaları yoğunlaşır
         fireInterval *= 0.72f;
         bulletSpeed *= 1.15f;
         chaseSpeed *= 1.15f;
-        dodgeCooldown *= 0.75f;
+        dodgeCooldown *= 0.8f;
 
         kicksPerRadialBurst = Mathf.Max(4, Mathf.RoundToInt(kicksPerRadialBurst * 0.65f));
         radialBurstBulletCount += 4;
@@ -128,7 +131,9 @@ public class BossAI : EnemyAI
 
     protected override void FixedUpdate()
     {
-        if (!EnsureValidTarget())
+        UpdateClosestPlayerTarget();
+
+        if (playerTarget == null && !EnsureValidTarget())
         {
             rb.velocity = Vector2.zero;
             return;
@@ -138,10 +143,10 @@ public class BossAI : EnemyAI
 
         UpdatePlayerVelocity();
 
-        // 1. Mermi Algılama ve Yan Kaçış Kontrolü
+        // 1. Sadece Sağa/Sola Yan Kaçış Kontrolü
         if (!isDodging && Time.time >= nextDodgeTime)
         {
-            TryStartDodge();
+            TryStartLateralDodge();
         }
 
         if (isDodging)
@@ -157,15 +162,63 @@ public class BossAI : EnemyAI
             MoveAggressively();
         }
 
-        // Yüzünü her zaman oyuncuya dönük tut
+        // Yüzünü her zaman aktif en yakın oyuncuya kilitli tut
         Vector2 toPlayer = (playerTarget.position - transform.position).normalized;
         rb.rotation = Mathf.Atan2(toPlayer.y, toPlayer.x) * Mathf.Rad2Deg - 90f;
 
-        // 2. Seri ve Öngörülü Ateş Etme
+        // 2. Tam Kesişim Hesaplı Öngörülü Ateş Etme
         if (Time.time >= nextFireTime && bossBulletPrefab != null)
         {
             ShootPredicted();
             nextFireTime = Time.time + fireInterval;
+        }
+    }
+
+    // --- 2 KİŞİLİK CO-OP İÇİN EN YAKIN OYUNCUYA ODAKLANMA ---
+    private void UpdateClosestPlayerTarget()
+    {
+        bool currentInvalid = (playerTarget == null || !playerTarget.gameObject.activeInHierarchy);
+        if (!currentInvalid && Time.time < nextTargetScanTime) return;
+
+        nextTargetScanTime = Time.time + 0.2f;
+
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        Transform bestTarget = null;
+        float bestDistSqr = Mathf.Infinity;
+        Vector2 bossPos = transform.position;
+
+        for (int i = 0; i < players.Length; i++)
+        {
+            GameObject p = players[i];
+            if (p == null || !p.activeInHierarchy) continue;
+
+            if (p.TryGetComponent<PlayerHealth>(out PlayerHealth ph) && !ph.enabled)
+                continue;
+
+            float dSqr = ((Vector2)p.transform.position - bossPos).sqrMagnitude;
+            if (dSqr < bestDistSqr)
+            {
+                bestDistSqr = dSqr;
+                bestTarget = p.transform;
+            }
+        }
+
+        if (bestTarget == null) return;
+
+        if (currentInvalid)
+        {
+            playerTarget = bestTarget;
+        }
+        else if (bestTarget != playerTarget)
+        {
+            float currentDist = Vector2.Distance(bossPos, playerTarget.position);
+            float candidateDist = Mathf.Sqrt(bestDistSqr);
+
+            // Yeni oyuncu belirgin şekilde daha yakınsa hedefi ona çevir
+            if (candidateDist + targetSwitchMargin < currentDist)
+            {
+                playerTarget = bestTarget;
+            }
         }
     }
 
@@ -175,13 +228,21 @@ public class BossAI : EnemyAI
         {
             trackedPlayer = playerTarget;
             lastPlayerPos = playerTarget.position;
-            estimatedPlayerVelocity = Vector2.zero;
+            smoothedPlayerVelocity = Vector2.zero;
             return;
         }
 
         Vector2 currentPos = playerTarget.position;
-        estimatedPlayerVelocity = (currentPos - lastPlayerPos) / Time.fixedDeltaTime;
+        Vector2 rawVelocity = (currentPos - lastPlayerPos) / Time.fixedDeltaTime;
         lastPlayerPos = currentPos;
+
+        // Dash veya ani mikro sapmaların tahmini bozmaması için hızı makul sınırda yumuşat
+        if (rawVelocity.magnitude > 16f)
+        {
+            rawVelocity = rawVelocity.normalized * 16f;
+        }
+
+        smoothedPlayerVelocity = Vector2.Lerp(smoothedPlayerVelocity, rawVelocity, Time.fixedDeltaTime * 18f);
     }
 
     private void MoveAggressively()
@@ -196,15 +257,23 @@ public class BossAI : EnemyAI
         }
         else
         {
+            // Dibine girdiğinde geri çekilmeden etrafında yan adımla baskı kurar
             Vector2 strafeDir = new Vector2(-dir.y, dir.x);
-            rb.velocity = strafeDir * (effectiveSpeed * 0.55f);
+            rb.velocity = strafeDir * (effectiveSpeed * 0.6f);
         }
     }
 
-    // --- 1. KÖŞE VE ROTA HESAPLI MERMİDEN KAÇMA ---
-    private void TryStartDodge()
+    // --- 1. GERİYE GİTMEYEN SAF SAĞ/SOL MERMİ KAÇIŞI ---
+    private void TryStartLateralDodge()
     {
         Vector2 bossPos = transform.position;
+        Vector2 toPlayer = ((Vector2)playerTarget.position - bossPos).normalized;
+        if (toPlayer.sqrMagnitude < 0.01f) return;
+
+        // Oyuncuya bakış eksenine TAM DİK sağ ve sol yönler (asla geriye götürmez)
+        Vector2 lateralRight = new Vector2(toPlayer.y, -toPlayer.x);
+        Vector2 lateralLeft = -lateralRight;
+
         Collider2D[] nearby = Physics2D.OverlapCircleAll(bossPos, dodgeDetectRadius);
 
         foreach (Collider2D col in nearby)
@@ -222,37 +291,35 @@ public class BossAI : EnemyAI
             Vector2 toBoss = bossPos - bulletPos;
 
             float forwardDist = Vector2.Dot(toBoss, bulletDir);
-            if (forwardDist < -0.2f) continue;
+            if (forwardDist < -0.1f) continue;
 
             Vector2 closestPoint = bulletPos + bulletDir * forwardDist;
             float perpDist = Vector2.Distance(bossPos, closestPoint);
 
             if (perpDist <= dodgeDangerRadius)
             {
-                Vector2 perpRight = new Vector2(-bulletDir.y, bulletDir.x);
-                Vector2 perpLeft = -perpRight;
+                // Merminin geçeceği noktadan uzaklaşan yan tarafı seç (sağ veya sol)
+                Vector2 awayFromBullet = bossPos - closestPoint;
+                Vector2 preferredSide;
 
-                Vector2 awayFromLine = bossPos - closestPoint;
-                Vector2 preferredDir;
-
-                if (awayFromLine.sqrMagnitude < 0.02f)
+                if (awayFromBullet.sqrMagnitude < 0.02f)
                 {
-                    preferredDir = (Random.value > 0.5f) ? perpRight : perpLeft;
+                    preferredSide = (Random.value > 0.5f) ? lateralRight : lateralLeft;
                 }
                 else
                 {
-                    preferredDir = (Vector2.Dot(awayFromLine, perpRight) >= 0f) ? perpRight : perpLeft;
+                    preferredSide = (Vector2.Dot(awayFromBullet, lateralRight) >= 0f) ? lateralRight : lateralLeft;
                 }
 
-                Vector2 alternateDir = -preferredDir;
+                Vector2 otherSide = -preferredSide;
 
-                if (IsDirectionBlockedByWall(bossPos, preferredDir, 1.8f) && !IsDirectionBlockedByWall(bossPos, alternateDir, 1.8f))
+                if (IsDirectionBlockedByWall(bossPos, preferredSide, 1.6f) && !IsDirectionBlockedByWall(bossPos, otherSide, 1.6f))
                 {
-                    dodgeDirection = alternateDir;
+                    dodgeDirection = otherSide;
                 }
                 else
                 {
-                    dodgeDirection = preferredDir;
+                    dodgeDirection = preferredSide;
                 }
 
                 isDodging = true;
@@ -276,7 +343,7 @@ public class BossAI : EnemyAI
         return false;
     }
 
-    // --- 2. ÖNGÖRÜLÜ HIZLI ATEŞ ---
+    // --- 2. KUADRATİK KESİŞİM HESAPLI ÖNGÖRÜLÜ ATEŞ ---
     private void ShootPredicted()
     {
         if (EnemyBulletPool.Instance == null || bossBulletPrefab == null) return;
@@ -286,12 +353,11 @@ public class BossAI : EnemyAI
 
         Vector2 bossPos = transform.position;
         Vector2 targetPos = playerTarget.position;
+        Vector2 predictedPos = CalculateInterceptPoint(bossPos, targetPos, smoothedPlayerVelocity, bulletSpeed);
 
-        float distance = Vector2.Distance(bossPos, targetPos);
-        float travelTime = distance / Mathf.Max(1f, bulletSpeed);
-
-        Vector2 predictedPos = targetPos + (estimatedPlayerVelocity * travelTime * predictionWeight);
         Vector2 shootDir = (predictedPos - bossPos).normalized;
+        if (shootDir.sqrMagnitude < 0.001f)
+            shootDir = (targetPos - bossPos).normalized;
 
         float angle = Mathf.Atan2(shootDir.y, shootDir.x) * Mathf.Rad2Deg - 90f;
         bulletObj.transform.position = bossPos;
@@ -302,6 +368,66 @@ public class BossAI : EnemyAI
         {
             bullet.Fire(shootDir, bulletSpeed, bulletDamage);
         }
+    }
+
+    private Vector2 CalculateInterceptPoint(Vector2 shooterPos, Vector2 targetPos, Vector2 targetVel, float projectileSpeed)
+    {
+        Vector2 scaledVel = targetVel * predictionWeight;
+        if (scaledVel.sqrMagnitude < 0.05f || projectileSpeed <= 0.1f)
+            return targetPos;
+
+        Vector2 toTarget = targetPos - shooterPos;
+        float a = Vector2.Dot(scaledVel, scaledVel) - (projectileSpeed * projectileSpeed);
+        float b = 2f * Vector2.Dot(toTarget, scaledVel);
+        float c = Vector2.Dot(toTarget, toTarget);
+
+        float interceptTime = -1f;
+
+        if (Mathf.Abs(a) < 0.001f)
+        {
+            if (Mathf.Abs(b) > 0.001f)
+                interceptTime = -c / b;
+        }
+        else
+        {
+            float discriminant = (b * b) - (4f * a * c);
+            if (discriminant >= 0f)
+            {
+                float sqrtDisc = Mathf.Sqrt(discriminant);
+                float t1 = (-b - sqrtDisc) / (2f * a);
+                float t2 = (-b + sqrtDisc) / (2f * a);
+
+                if (t1 > 0f && t2 > 0f) interceptTime = Mathf.Min(t1, t2);
+                else if (t1 > 0f) interceptTime = t1;
+                else if (t2 > 0f) interceptTime = t2;
+            }
+        }
+
+        if (interceptTime <= 0f)
+        {
+            interceptTime = toTarget.magnitude / projectileSpeed;
+        }
+
+        interceptTime = Mathf.Clamp(interceptTime, 0f, maxPredictionTime);
+        Vector2 predictedPos = targetPos + scaledVel * interceptTime;
+
+        // Oyuncu duvara doğru koşuyorsa tahmin noktasını duvarın arkasında değil duvarda tut
+        Vector2 moveDelta = predictedPos - targetPos;
+        float moveDist = moveDelta.magnitude;
+        if (moveDist > 0.1f)
+        {
+            RaycastHit2D[] hits = Physics2D.RaycastAll(targetPos, moveDelta.normalized, moveDist);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].collider != null && hits[i].collider.CompareTag("Environment"))
+                {
+                    predictedPos = hits[i].point - moveDelta.normalized * 0.25f;
+                    break;
+                }
+            }
+        }
+
+        return predictedPos;
     }
 
     // --- 3. FFT KICK SENKRONLU 360° FREKANS HALKASI ---
@@ -333,7 +459,6 @@ public class BossAI : EnemyAI
             }
         }
 
-        // Her dalgada güvenli koridorların dönmesi için yarım açı kaydır
         radialAngleStepOffset = (radialAngleStepOffset + (angleStep * 0.5f)) % 360f;
 
         if (GameFeelManager.Instance != null)

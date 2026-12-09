@@ -52,7 +52,6 @@ public class PlayerShooting : MonoBehaviour
 
     void Update()
     {
-        // Oyun durmuşsa veya menüdeysek ateş etmeyi kilitle
         if (Time.timeScale == 0f) return;
 
         if (GameManager.Instance != null &&
@@ -62,7 +61,6 @@ public class PlayerShooting : MonoBehaviour
             return;
         }
 
-        // Tuşun o an gerçekten basılı olup olmadığını canlı kontrol et
         bool isPressingShoot = shootAction != null && shootAction.IsPressed();
 
         if (isPressingShoot && Time.time >= nextFireTime && !playerController.isDashing)
@@ -74,10 +72,16 @@ public class PlayerShooting : MonoBehaviour
 
     void Shoot()
     {
-        int pierceCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.PiercingBullet);
+        // PiercingBullet verisini tam olarak çek (primaryValue = delme sayısı, secondaryValue = hasar çarpanı)
+        UpgradeLevelData pierceData = upgradeManager.GetUpgradeLevelData(UpgradeID.PiercingBullet);
+        int pierceCount = pierceData != null ? (int)pierceData.primaryValue : 0;
+        float pierceDamageMult = (pierceData != null && pierceData.secondaryValue > 0f)
+            ? pierceData.secondaryValue
+            : 1f;
+
         int ricochetCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.RicochetBullet);
 
-        // MultiShot verisini tam olarak çek (primaryValue = ekstra mermi, secondaryValue = hasar çarpanı)
+        // MultiShot verisini tam olarak çek
         UpgradeLevelData multiShotData = upgradeManager.GetUpgradeLevelData(UpgradeID.MultiShot);
         int extraBullets = multiShotData != null ? (int)multiShotData.primaryValue : 0;
         float multiShotDamageMult = (multiShotData != null && multiShotData.secondaryValue > 0f)
@@ -115,7 +119,8 @@ public class PlayerShooting : MonoBehaviour
                 lightningData,
                 false,
                 finalDamage,
-                bulletSizeMultiplier
+                bulletSizeMultiplier,
+                pierceDamageMult
             );
         }
     }

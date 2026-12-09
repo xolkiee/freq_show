@@ -198,25 +198,49 @@ public class BossEncounterManager : MonoBehaviour
         centerPos /= validCount;
 
         float startAngle = Random.Range(0f, 360f);
+        Vector2 bestSpawnPos = centerPos;
+        float bestMinPlayerDist = -1f;
 
-        for (int i = 0; i < 8; i++)
+        // 16 yönü tarayarak duvarlara çarpmadan oyunculara en uzak güvenli noktayı bul
+        for (int i = 0; i < 16; i++)
         {
-            float angle = (startAngle + i * 45f) * Mathf.Deg2Rad;
+            float angle = (startAngle + i * 22.5f) * Mathf.Deg2Rad;
             Vector2 dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
 
-            RaycastHit2D hit = Physics2D.Raycast(centerPos, dir, spawnDistanceFromPlayer + 1.5f);
-            if (hit.collider == null || !hit.collider.CompareTag("Environment"))
+            float allowedDist = spawnDistanceFromPlayer;
+            RaycastHit2D[] hits = Physics2D.RaycastAll(centerPos, dir, spawnDistanceFromPlayer + 2f);
+            for (int h = 0; h < hits.Length; h++)
             {
-                Vector2 targetPos = ClampInsideArena(centerPos + dir * spawnDistanceFromPlayer);
-                return new Vector3(targetPos.x, targetPos.y, 0f);
+                if (hits[h].collider != null && hits[h].collider.CompareTag("Environment"))
+                {
+                    // Duvarın 1.8 birim önünde dur ki boss duvarın içine sıkışmasın
+                    allowedDist = Mathf.Min(allowedDist, Mathf.Max(0f, hits[h].distance - 1.8f));
+                    break;
+                }
+            }
+
+            Vector2 candidate = ClampInsideArena(centerPos + dir * allowedDist);
+
+            // Co-op'ta iki oyuncudan herhangi birinin dibinde doğmaması için en yakın oyuncuya olan mesafeyi ölç
+            float minDistToAnyPlayer = float.MaxValue;
+            foreach (GameObject p in players)
+            {
+                if (p != null && p.activeInHierarchy)
+                {
+                    float d = Vector2.Distance(candidate, p.transform.position);
+                    if (d < minDistToAnyPlayer) minDistToAnyPlayer = d;
+                }
+            }
+
+            if (minDistToAnyPlayer > bestMinPlayerDist)
+            {
+                bestMinPlayerDist = minDistToAnyPlayer;
+                bestSpawnPos = candidate;
             }
         }
 
-        Vector2 fallback = ClampInsideArena(centerPos + Vector2.up * 3f);
-        return new Vector3(fallback.x, fallback.y, 0f);
-    }
-
-    private Vector2 ClampInsideArena(Vector2 pos)
+        return new Vector3(bestSpawnPos.x, bestSpawnPos.y, 0f);
+    }    private Vector2 ClampInsideArena(Vector2 pos)
     {
         if (DynamicCamera.Instance != null && DynamicCamera.Instance.enableBounds && DynamicCamera.Instance.currentBounds != null)
         {

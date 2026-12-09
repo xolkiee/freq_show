@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Bullet : MonoBehaviour
@@ -12,12 +13,16 @@ public class Bullet : MonoBehaviour
     private int currentPierceCount;
     private int currentRicochetCount;
     private int currentDamage;
+    private float exactDamage;
+    private float currentPierceDamageMult = 1f;
     private float currentSpeed;
 
     private UpgradeLevelData currentCannonData;
     private UpgradeLevelData currentShrapnelData;
     private UpgradeLevelData currentMagmaData;
     private UpgradeLevelData currentLightningData;
+
+    private HashSet<int> hitEnemies = new HashSet<int>();
 
     void Awake()
     {
@@ -35,9 +40,9 @@ public class Bullet : MonoBehaviour
         UpgradeLevelData lightningData,
         bool isShrapnel = false,
         int bulletDamage = 10,
-        float sizeMultiplier = 1f)
+        float sizeMultiplier = 1f,
+        float pierceDamageMultiplier = 1f)
     {
-        // Güvenlik: Awake henüz çalışmadıysa Rigidbody2D referansını al
         if (rb == null) rb = GetComponent<Rigidbody2D>();
 
         currentPierceCount = pierceCount;
@@ -46,7 +51,13 @@ public class Bullet : MonoBehaviour
         currentShrapnelData = shrapnelData;
         currentMagmaData = magmaData;
         currentLightningData = lightningData;
-        currentDamage = bulletDamage;
+        currentPierceDamageMult = pierceDamageMultiplier > 0f ? pierceDamageMultiplier : 1f;
+
+        int cannonBonus = currentCannonData != null ? (int)currentCannonData.primaryValue : 0;
+        exactDamage = bulletDamage + cannonBonus;
+        currentDamage = Mathf.Max(1, Mathf.RoundToInt(exactDamage));
+
+        hitEnemies.Clear();
 
         // Hız hesabı
         float speedMult = (currentCannonData != null && currentCannonData.speedMultiplier > 0f)
@@ -81,16 +92,18 @@ public class Bullet : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D hitInfo)
     {
-        // Aynı karede üst üste binen ikinci çarpışmada pasif merminin tekrar tetiklenmesini engelle
         if (!gameObject.activeInHierarchy) return;
 
         if (hitInfo.CompareTag("Enemy"))
         {
+            int enemyId = hitInfo.gameObject.GetInstanceID();
+            if (hitEnemies.Contains(enemyId)) return;
+            hitEnemies.Add(enemyId);
+
             EnemyHealth enemy = hitInfo.GetComponent<EnemyHealth>();
             if (enemy != null)
             {
-                int cannonBonus = currentCannonData != null ? (int)currentCannonData.primaryValue : 0;
-                enemy.TakeDamage(currentDamage + cannonBonus);
+                enemy.TakeDamage(currentDamage);
             }
 
             if (currentLightningData != null)
@@ -132,6 +145,8 @@ public class Bullet : MonoBehaviour
         if (currentPierceCount > 0)
         {
             currentPierceCount--;
+            exactDamage *= currentPierceDamageMult;
+            currentDamage = Mathf.Max(1, Mathf.RoundToInt(exactDamage));
         }
         else if (currentRicochetCount > 0)
         {
@@ -163,7 +178,7 @@ public class Bullet : MonoBehaviour
             Vector3 spawnPos = transform.position + (Vector3)(dir * 0.5f);
 
             GameObject shrapnel = Instantiate(gameObject, spawnPos, Quaternion.identity);
-            shrapnel.SetActive(true); // Şarapnelin kesinlikle aktif başlamasını sağla
+            shrapnel.SetActive(true);
 
             Bullet shrapnelBullet = shrapnel.GetComponent<Bullet>();
             shrapnelBullet.originalScale = originalScale;
