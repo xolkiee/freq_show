@@ -14,15 +14,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: dashSpeed
-      value: 8
+      value: 12.5
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: moveSpeed
-      value: 5.2
+      value: 5.4
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: dashCooldown
-      value: 1.2
+      value: 1.1
       objectReference: {fileID: 0}
     - target: {fileID: 5548051642580172227, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: m_LocalScale.x
@@ -106,7 +106,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: baseDamage
-      value: 22
+      value: 24
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

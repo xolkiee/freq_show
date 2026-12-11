@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: LightningArc
   m_EditorClassIdentifier: 
-  upgradeName: Lightning arc
-  description: 
+  upgradeName: "Zincirleme \u015Eim\u015Fek"
+  description: "Vurdu\u011Fun hedeften yak\u0131ndaki di\u011Fer d\xFC\u015Fmanlara elektrik ark\u0131 s\u0131\xE7rat\u0131r."
   group: 0
   id: 4
   mutuallyExclusiveWith: []
@@ -25,15 +25,15 @@ MonoBehaviour:
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 14
-    secondaryValue: 5.5
+  - primaryValue: 13
+    secondaryValue: 5.2
     extraCount: 3
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 22
-    secondaryValue: 7
+  - primaryValue: 19
+    secondaryValue: 6.5
     extraCount: 5
     dashInterval: 1
     sizeMultiplier: 0

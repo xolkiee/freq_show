@@ -16,11 +16,46 @@ public class MusicManager : MonoBehaviour
 
     public float TrackProgress01 { get; private set; }
     public bool IsWatchingArenaTrack => watchingArenaTrack;
+    public bool IsMusicPaused => isMenuPaused || isLevelUpPaused;
 
     private bool watchingArenaTrack = false;
     private bool arenaSessionStarted = false;
     private bool pendingFinishTrigger = false;
+    private bool isMenuPaused = false;
+    private bool isLevelUpPaused = false;
     private float highestProgressReached = 0f;
+
+    public float GetRemainingArenaSeconds()
+    {
+        if (!watchingArenaTrack || musicSource == null || musicSource.clip == null) return 0f;
+        return Mathf.Max(0f, musicSource.clip.length * (1f - TrackProgress01));
+    }
+
+    public void SetMenuPause(bool paused)
+    {
+        isMenuPaused = paused;
+        RefreshPauseState();
+    }
+
+    public void SetLevelUpPause(bool paused)
+    {
+        isLevelUpPaused = paused;
+        RefreshPauseState();
+    }
+
+    private void RefreshPauseState()
+    {
+        if (musicSource == null) return;
+
+        if (IsMusicPaused)
+        {
+            if (musicSource.isPlaying) musicSource.Pause();
+        }
+        else
+        {
+            musicSource.UnPause();
+        }
+    }
 
     void Awake()
     {
@@ -42,7 +77,7 @@ public class MusicManager : MonoBehaviour
 
     void Update()
     {
-        if (!watchingArenaTrack || musicSource == null || musicSource.clip == null)
+        if (IsMusicPaused || !watchingArenaTrack || musicSource == null || musicSource.clip == null)
             return;
 
         if (musicSource.isPlaying && musicSource.clip.samples > 0)

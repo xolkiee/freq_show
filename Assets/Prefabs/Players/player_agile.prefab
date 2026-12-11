@@ -102,11 +102,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6943643587255924185, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: maxHealth
-      value: 80
+      value: 90
       objectReference: {fileID: 0}
     - target: {fileID: 6943643587255924185, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: currentHealth
-      value: 80
+      value: 90
       objectReference: {fileID: 0}
     - target: {fileID: 7303670311014047545, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: m_NotificationBehavior

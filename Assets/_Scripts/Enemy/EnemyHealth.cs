@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -18,6 +19,10 @@ public class EnemyHealth : MonoBehaviour
     [Header("Can Ayarları")]
     public int maxHealth = 3;
     protected int currentHealth;
+
+    [Header("Vuruş Geri Bildirimi (Hit Flash - Hitstop Yok)")]
+    public Color enemyHitFlashColor = new Color(1f, 0.92f, 0.92f, 1f);
+    public float enemyHitFlashDuration = 0.065f;
 
     [Header("EXP Düşürme Ayarları")]
     [Range(0f, 1f)]
@@ -45,9 +50,24 @@ public class EnemyHealth : MonoBehaviour
 
     protected bool isDead = false;
 
+    private SpriteRenderer cachedEnemySprite;
+    private Color cachedOriginalColor;
+    private Coroutine enemyFlashRoutine;
+
     protected virtual void Start()
     {
         currentHealth = maxHealth;
+
+        cachedEnemySprite = GetComponent<SpriteRenderer>();
+        if (cachedEnemySprite == null)
+        {
+            cachedEnemySprite = GetComponentInChildren<SpriteRenderer>();
+        }
+
+        if (cachedEnemySprite != null)
+        {
+            cachedOriginalColor = cachedEnemySprite.color;
+        }
     }
 
     public virtual void TakeDamage(int damage)
@@ -60,6 +80,25 @@ public class EnemyHealth : MonoBehaviour
         {
             Die();
         }
+        else if (cachedEnemySprite != null && gameObject.activeInHierarchy)
+        {
+            if (enemyFlashRoutine != null)
+            {
+                StopCoroutine(enemyFlashRoutine);
+            }
+            enemyFlashRoutine = StartCoroutine(EnemyHitFlashCoroutine());
+        }
+    }
+
+    private IEnumerator EnemyHitFlashCoroutine()
+    {
+        cachedEnemySprite.color = enemyHitFlashColor;
+        yield return new WaitForSeconds(enemyHitFlashDuration);
+        if (cachedEnemySprite != null)
+        {
+            cachedEnemySprite.color = cachedOriginalColor;
+        }
+        enemyFlashRoutine = null;
     }
 
     protected virtual void Die()
@@ -93,7 +132,6 @@ public class EnemyHealth : MonoBehaviour
         if (expDropTable == null || expDropTable.Count == 0) return;
         if (UnityEngine.Random.value > overallDropChance) return;
 
-        // Listedeki tüm ağırlıkları topla (toplam 100 olmak zorunda değil, oranlar otomatik hesaplanır)
         float totalWeight = 0f;
         for (int i = 0; i < expDropTable.Count; i++)
         {
@@ -112,7 +150,6 @@ public class EnemyHealth : MonoBehaviour
             GameObject selectedPrefab = PickWeightedExp(totalWeight);
             if (selectedPrefab != null)
             {
-                // Birden fazla taş düşerse üst üste binmemeleri için hafifçe etrafa saç
                 Vector2 scatter = (count > 1) ? UnityEngine.Random.insideUnitCircle * 0.45f : Vector2.zero;
                 Instantiate(selectedPrefab, (Vector2)transform.position + scatter, Quaternion.identity);
             }

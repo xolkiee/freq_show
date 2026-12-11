@@ -6,6 +6,9 @@ public class Bullet : MonoBehaviour
     public float baseSpeed = 20f;
     public float lifeTime = 2f;
     public GameObject magmaPoolPrefab;
+    public float maxRicochetRange = 14f;
+
+    [HideInInspector] public bool destroyOnDeactivate = false;
 
     private Rigidbody2D rb;
     private Vector3 originalScale;
@@ -22,7 +25,7 @@ public class Bullet : MonoBehaviour
     private UpgradeLevelData currentMagmaData;
     private UpgradeLevelData currentLightningData;
 
-    private HashSet<int> hitEnemies = new HashSet<int>();
+    private readonly HashSet<int> hitEnemies = new HashSet<int>();
 
     void Awake()
     {
@@ -59,13 +62,11 @@ public class Bullet : MonoBehaviour
 
         hitEnemies.Clear();
 
-        // Hız hesabı
         float speedMult = (currentCannonData != null && currentCannonData.speedMultiplier > 0f)
             ? currentCannonData.speedMultiplier
             : 1f;
         currentSpeed = baseSpeed * speedMult;
 
-        // Boyut hesabı
         if (isShrapnel)
         {
             transform.localScale = originalScale * sizeMultiplier;
@@ -81,13 +82,20 @@ public class Bullet : MonoBehaviour
         rb.velocity = direction * currentSpeed;
         transform.up = direction;
 
-        CancelInvoke("Deactivate");
-        Invoke("Deactivate", lifeTime);
+        CancelInvoke(nameof(Deactivate));
+        Invoke(nameof(Deactivate), lifeTime);
     }
 
     void Deactivate()
     {
-        gameObject.SetActive(false);
+        if (destroyOnDeactivate)
+        {
+            Destroy(gameObject);
+        }
+        else
+        {
+            gameObject.SetActive(false);
+        }
     }
 
     void OnTriggerEnter2D(Collider2D hitInfo)
@@ -121,15 +129,15 @@ public class Bullet : MonoBehaviour
                 }
             }
 
-            ProcessImpact(hitInfo.transform.position);
+            ProcessImpact(hitInfo.transform.position, hitWall: false);
         }
         else if (hitInfo.CompareTag("Environment"))
         {
-            ProcessImpact(transform.position);
+            ProcessImpact(transform.position, hitWall: true);
         }
     }
 
-    void ProcessImpact(Vector3 impactPosition)
+    void ProcessImpact(Vector3 impactPosition, bool hitWall)
     {
         if (currentMagmaData != null && magmaPoolPrefab != null)
         {
@@ -140,6 +148,17 @@ public class Bullet : MonoBehaviour
                 currentMagmaData.secondaryValue,
                 poolSize
             );
+        }
+
+        // Duvara çarptığında duvarın arkasına delip geçmez; şarapnel varsa patlatıp kapanır
+        if (hitWall)
+        {
+            if (currentShrapnelData != null)
+            {
+                ExplodeIntoShrapnel();
+            }
+            Deactivate();
+            return;
         }
 
         if (currentPierceCount > 0)
@@ -164,25 +183,31 @@ public class Bullet : MonoBehaviour
 
     void ExplodeIntoShrapnel()
     {
-        int shrapnelCount = Mathf.Max(1, currentShrapnelData.extraCount);
-        float damageRatio = currentShrapnelData.secondaryValue > 0f ? currentShrapnelData.secondaryValue : 0.5f;
-        float shrapnelSize = currentShrapnelData.sizeMultiplier > 0f ? currentShrapnelData.sizeMultiplier : 0.5f;
+        int shrapnelCount = currentShrapnelData.extraCount > 0
+            ? currentShrapnelData.extraCount
+            : Mathf.Max(3, (int)currentShrapnelData.primaryValue);
+
+        float damageRatio = currentShrapnelData.secondaryValue > 0f ? currentShrapnelData.secondaryValue : 0.45f;
+        float shrapnelSize = currentShrapnelData.sizeMultiplier > 0f ? currentShrapnelData.sizeMultiplier : 0.55f;
         int shrapnelDamage = Mathf.Max(1, Mathf.RoundToInt(currentDamage * damageRatio));
 
         float angleStep = 360f / shrapnelCount;
+        float randomOffset = Random.Range(0f, angleStep);
 
         for (int i = 0; i < shrapnelCount; i++)
         {
-            float angle = i * angleStep;
+            float angle = randomOffset + (i * angleStep);
             Vector2 dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
-            Vector3 spawnPos = transform.position + (Vector3)(dir * 0.5f);
+            Vector3 spawnPos = transform.position + (Vector3)(dir * 0.45f);
 
             GameObject shrapnel = Instantiate(gameObject, spawnPos, Quaternion.identity);
             shrapnel.SetActive(true);
 
             Bullet shrapnelBullet = shrapnel.GetComponent<Bullet>();
+            shrapnelBullet.destroyOnDeactivate = true; // Havuz dışı klonların sahnede çöp olarak birikmesini önler
             shrapnelBullet.originalScale = originalScale;
-            shrapnelBullet.baseSpeed = baseSpeed * 0.8f;
+            shrapnelBullet.baseSpeed = baseSpeed * 0.78f;
+            shrapnelBullet.lifeTime = 0.55f;
             shrapnelBullet.Fire(dir, 0, 0, null, null, null, null, true, shrapnelDamage, shrapnelSize);
         }
     }
@@ -193,12 +218,17 @@ public class Bullet : MonoBehaviour
 
         GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
         GameObject closestEnemy = null;
-        float minDistance = Mathf.Infinity;
+        float minDistance = maxRicochetRange;
 
         foreach (GameObject enemy in enemies)
         {
+            if (enemy == null || !enemy.activeInHierarchy) continue;
+
+            // Zaten vurulmuş düşmana tekrar sekip mermiyi boşa harcama
+            if (hitEnemies.Contains(enemy.GetInstanceID())) continue;
+
             float distance = Vector2.Distance(currentPos, enemy.transform.position);
-            if (distance < minDistance && distance > 0.1f)
+            if (distance < minDistance)
             {
                 minDistance = distance;
                 closestEnemy = enemy;
@@ -211,8 +241,8 @@ public class Bullet : MonoBehaviour
             rb.velocity = newDirection * currentSpeed;
             transform.up = newDirection;
 
-            CancelInvoke("Deactivate");
-            Invoke("Deactivate", lifeTime);
+            CancelInvoke(nameof(Deactivate));
+            Invoke(nameof(Deactivate), lifeTime);
         }
         else
         {
@@ -224,31 +254,55 @@ public class Bullet : MonoBehaviour
     void TriggerLightningArc(Transform hitEnemyTransform, UpgradeLevelData arcData)
     {
         float chainRadius = arcData.secondaryValue;
-        int maxChainTargets = arcData.extraCount;
-        int arcDamage = (int)arcData.primaryValue;
+        int maxChainTargets = Mathf.Max(1, arcData.extraCount);
+        int arcDamage = Mathf.Max(1, (int)arcData.primaryValue);
 
-        Collider2D[] nearbyEnemies = Physics2D.OverlapCircleAll(hitEnemyTransform.position, chainRadius);
-        int chainedCount = 0;
+        HashSet<Transform> chainedSet = new HashSet<Transform> { hitEnemyTransform };
+        Transform currentOrigin = hitEnemyTransform;
 
-        foreach (Collider2D col in nearbyEnemies)
+        // Gerçek zincirleme şimşek: Her sıçramada son vurulan hedeften en yakındaki yeni hedefe atlar
+        for (int step = 0; step < maxChainTargets; step++)
         {
-            if (chainedCount >= maxChainTargets) break;
+            if (currentOrigin == null) break;
 
-            if (col.CompareTag("Enemy") && col.transform != hitEnemyTransform)
+            Collider2D[] nearby = Physics2D.OverlapCircleAll(currentOrigin.position, chainRadius);
+            Transform bestNext = null;
+            EnemyHealth bestNextHealth = null;
+            float closestDist = Mathf.Infinity;
+
+            foreach (Collider2D col in nearby)
             {
-                EnemyHealth enemy = col.GetComponent<EnemyHealth>();
-                if (enemy != null)
+                if (col == null || !col.CompareTag("Enemy")) continue;
+                if (chainedSet.Contains(col.transform)) continue;
+
+                EnemyHealth eh = col.GetComponent<EnemyHealth>();
+                if (eh == null) continue;
+
+                float d = Vector2.Distance(currentOrigin.position, col.transform.position);
+                if (d < closestDist)
                 {
-                    enemy.TakeDamage(arcDamage);
-                    chainedCount++;
-                    Debug.DrawLine(hitEnemyTransform.position, col.transform.position, Color.yellow, 0.25f);
+                    closestDist = d;
+                    bestNext = col.transform;
+                    bestNextHealth = eh;
                 }
             }
+
+            if (bestNext == null || bestNextHealth == null)
+                break;
+
+            Vector3 fromPos = currentOrigin.position;
+            Vector3 toPos = bestNext.position;
+
+            chainedSet.Add(bestNext);
+            bestNextHealth.TakeDamage(arcDamage);
+            CombatVfxHelper.SpawnLightningBolt(fromPos, toPos);
+
+            currentOrigin = bestNext;
         }
     }
 
     void OnDisable()
     {
-        CancelInvoke("Deactivate");
+        CancelInvoke(nameof(Deactivate));
     }
 }

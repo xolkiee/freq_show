@@ -22,6 +22,11 @@ public class PlayerHealth : MonoBehaviour
     [Tooltip("Yerde baygın beklerken cesedin görüneceği soluk renk")]
     public Color downedTintColor = new Color(0.55f, 0.55f, 0.65f, 0.65f);
 
+    [Header("Düşük Can Görsel Uyarısı")]
+    [Range(0.1f, 0.5f)]
+    public float lowHealthWarningRatio = 0.30f;
+    public Color lowHealthBlinkColor = new Color(1f, 0.22f, 0.25f, 1f);
+
     [HideInInspector]
     public int myPlayerIndex; // 0 = Player 1, 1 = Player 2
 
@@ -39,6 +44,8 @@ public class PlayerHealth : MonoBehaviour
 
     private readonly List<Collider2D> collidersToRestore = new List<Collider2D>();
     private readonly List<(SpriteRenderer renderer, Color originalColor)> downedBodySprites = new List<(SpriteRenderer, Color)>();
+    private readonly List<(SpriteRenderer renderer, Color originalColor)> bodySpritesForWarning = new List<(SpriteRenderer, Color)>();
+    private bool isShowingLowHealthWarning = false;
 
     void Start()
     {
@@ -48,6 +55,8 @@ public class PlayerHealth : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         reviveZone = GetComponent<PlayerReviveZone>();
 
+        CacheBodySprites();
+
         PlayerInput pi = GetComponent<PlayerInput>();
         if (pi != null)
         {
@@ -55,6 +64,64 @@ public class PlayerHealth : MonoBehaviour
         }
 
         GameEvents.TriggerHealthChanged(myPlayerIndex, currentHealth, maxHealth);
+    }
+
+    private void CacheBodySprites()
+    {
+        bodySpritesForWarning.Clear();
+        PlayerDamageAura damageAura = GetComponent<PlayerDamageAura>();
+        GameObject auraObj = damageAura != null ? damageAura.auraVisualObj : null;
+        GameObject shieldObj = playerController != null ? playerController.shieldVisualObj : null;
+
+        foreach (var sr in GetComponentsInChildren<SpriteRenderer>(false))
+        {
+            if (sr == null || !sr.enabled) continue;
+            if (auraObj != null && (sr.gameObject == auraObj || sr.transform.IsChildOf(auraObj.transform))) continue;
+            if (shieldObj != null && (sr.gameObject == shieldObj || sr.transform.IsChildOf(shieldObj.transform))) continue;
+
+            bodySpritesForWarning.Add((sr, sr.color));
+        }
+    }
+
+    void Update()
+    {
+        if (isDead || isInvulnerable || maxHealth <= 0)
+        {
+            isShowingLowHealthWarning = false;
+            return;
+        }
+
+        float hpRatio = (float)currentHealth / maxHealth;
+        if (hpRatio <= lowHealthWarningRatio && currentHealth > 0)
+        {
+            isShowingLowHealthWarning = true;
+            float speed = hpRatio <= 0.15f ? 13f : 8f;
+            float t = (Mathf.Sin(Time.time * speed) + 1f) * 0.5f;
+
+            foreach (var entry in bodySpritesForWarning)
+            {
+                if (entry.renderer != null)
+                {
+                    entry.renderer.color = Color.Lerp(entry.originalColor, lowHealthBlinkColor, t * 0.85f);
+                }
+            }
+        }
+        else if (isShowingLowHealthWarning)
+        {
+            isShowingLowHealthWarning = false;
+            RestoreWarningSpriteColors();
+        }
+    }
+
+    private void RestoreWarningSpriteColors()
+    {
+        foreach (var entry in bodySpritesForWarning)
+        {
+            if (entry.renderer != null)
+            {
+                entry.renderer.color = entry.originalColor;
+            }
+        }
     }
 
     public void TakeDamage(int damageAmount)
@@ -132,6 +199,7 @@ public class PlayerHealth : MonoBehaviour
         gameObject.tag = "Untagged";
 
         // 1. Vücut görselini tamamen gizleme; yerde baygın olduğu belli olacak şekilde soluklaştır
+        RestoreWarningSpriteColors();
         downedBodySprites.Clear();
         PlayerDamageAura damageAura = GetComponent<PlayerDamageAura>();
         GameObject auraObj = damageAura != null ? damageAura.auraVisualObj : null;
@@ -237,8 +305,10 @@ public class PlayerHealth : MonoBehaviour
 
         if (GameFeelManager.Instance != null)
         {
-            GameFeelManager.Instance.ShakeCamera(0.15f, 0.12f);
+            GameFeelManager.Instance.ShakeCamera(0.18f, 0.15f);
         }
+
+        TriggerReviveShockwave();
 
         Debug.Log($"Player {myPlayerIndex + 1} uyandırıldı! Can: {currentHealth}/{maxHealth}");
 
@@ -246,6 +316,30 @@ public class PlayerHealth : MonoBehaviour
         if (postReviveInvulnerabilityDuration > 0f)
         {
             StartCoroutine(PostReviveInvulnerabilityRoutine());
+        }
+    }
+
+    private void TriggerReviveShockwave()
+    {
+        const float waveRadius = 2.6f;
+        CombatVfxHelper.SpawnExpandingRing(transform.position, waveRadius, new Color(0.2f, 1f, 0.65f, 0.95f), 0.28f, 0.18f);
+
+        int bulletLayer = LayerMask.NameToLayer("EnemyBullet");
+        Collider2D[] nearby = Physics2D.OverlapCircleAll(transform.position, waveRadius);
+        foreach (Collider2D col in nearby)
+        {
+            if (col == null) continue;
+
+            if (col.TryGetComponent<EnemyBullet>(out _) || col.CompareTag("EnemyBullet") ||
+                (bulletLayer >= 0 && col.gameObject.layer == bulletLayer))
+            {
+                col.gameObject.SetActive(false);
+            }
+            else if (col.CompareTag("Enemy") && col.TryGetComponent<EnemyAI>(out EnemyAI ai))
+            {
+                Vector2 pushDir = ((Vector2)col.transform.position - (Vector2)transform.position).normalized;
+                ai.ApplyKnockback(pushDir * 10f, 0.22f);
+            }
         }
     }
 

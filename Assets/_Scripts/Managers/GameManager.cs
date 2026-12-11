@@ -44,6 +44,7 @@ public class GameManager : MonoBehaviour
             victoryUI.SetActive(false);
         }
 
+        ArenaHudController.EnsureInstance();
         ChangeState(GameState.Lobby);
     }
 

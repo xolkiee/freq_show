@@ -12,30 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: Shield
   m_EditorClassIdentifier: 
-  upgradeName: Shield
-  description: 
+  upgradeName: "Frekans Kalkan\u0131"
+  description: "Belirli dash'te bir a\xE7\u0131larak d\xFC\u015Fman mermilerini siler ve yak\u0131ndakileri iter."
   group: 2
   id: 9
-  mutuallyExclusiveWith: []
+  mutuallyExclusiveWith:
+  - {fileID: 11400000, guid: 3f14dbddf804f344681d36d87b46fb16, type: 2}
   levels:
-  - primaryValue: 0
-    secondaryValue: 1.5
+  - primaryValue: 8
+    secondaryValue: 1.6
     extraCount: 0
     dashInterval: 2
     sizeMultiplier: 0
     speedMultiplier: 0
-    knockbackForce: 0
-  - primaryValue: 0
-    secondaryValue: 2
+    knockbackForce: 8
+  - primaryValue: 14
+    secondaryValue: 2.1
     extraCount: 0
     dashInterval: 2
     sizeMultiplier: 0
     speedMultiplier: 0
-    knockbackForce: 0
-  - primaryValue: 0
-    secondaryValue: 2.5
+    knockbackForce: 11
+  - primaryValue: 22
+    secondaryValue: 2.6
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
-    knockbackForce: 0
+    knockbackForce: 14

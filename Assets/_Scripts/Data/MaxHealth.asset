@@ -12,12 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: MaxHealth
   m_EditorClassIdentifier: 
-  upgradeName: Max Health
-  description: 
+  upgradeName: "Maksimum Can"
+  description: "Maksimum can kapasitesini kal\u0131c\u0131 olarak art\u0131r\u0131r."
   group: 3
   id: 10
   mutuallyExclusiveWith: []
   levels:
+  - primaryValue: 20
+    secondaryValue: 0
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
   - primaryValue: 25
     secondaryValue: 0
     extraCount: 0
@@ -26,13 +33,6 @@ MonoBehaviour:
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 35
-    secondaryValue: 0
-    extraCount: 0
-    dashInterval: 1
-    sizeMultiplier: 0
-    speedMultiplier: 0
-    knockbackForce: 0
-  - primaryValue: 50
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1

@@ -12,29 +12,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: PiercingBullet
   m_EditorClassIdentifier: 
-  upgradeName: Piercing Bullet
-  description: 
+  upgradeName: "Delici Mermi"
+  description: "Mermiler d\xFC\u015Fmanlar\u0131n i\xE7inden delip ge\xE7erek arkadaki hedefleri de vurur."
   group: 0
   id: 0
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 16c433db77bdf224e8d58df145b4368d, type: 2}
   levels:
   - primaryValue: 1
-    secondaryValue: 0.7
+    secondaryValue: 0.75
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 2
-    secondaryValue: 0.8
+    secondaryValue: 0.85
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 4
-    secondaryValue: 0.9
+    secondaryValue: 0.95
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0

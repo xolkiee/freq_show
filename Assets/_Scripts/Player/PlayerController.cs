@@ -10,9 +10,10 @@ public class PlayerController : MonoBehaviour
     private Vector2 moveInput;
 
     [Header("Dodge (Dash) Ayarları")]
-    public float dashSpeed = 20f;
-    public float dashDuration = 0.15f;
+    public float dashSpeed = 15.5f;
+    public float dashDuration = 0.2f;
     public float dashCooldown = 1f;
+    public bool showDashCooldownArc = true;
     [HideInInspector] public bool isDashing;
     private float dashTimer;
 
@@ -28,12 +29,12 @@ public class PlayerController : MonoBehaviour
 
     [Header("Kalkan (Shield) Ayarları")]
     [Tooltip("Kalkanın çevredeki düşman mermilerini temizleme yarıçapı")]
-    public float shieldRadius = 1.8f;
-    [Tooltip("İsteğe bağlı: Kalkan aktifken görünecek çocuk obje (ör. halka/aura)")]
+    public float shieldRadius = 1.9f;
+    [Tooltip("İsteğe bağlı: Kalkan aktifken görünecek çocuk obje (atanmazsa otomatik neon kalkan halkası çizilir)")]
     public GameObject shieldVisualObj;
     private float shieldActiveTimer = 0f;
     private UpgradeLevelData currentShieldData;
-    private HashSet<EnemyAI> shieldedEnemiesThisActivation = new HashSet<EnemyAI>();
+    private readonly HashSet<EnemyAI> shieldedEnemiesThisActivation = new HashSet<EnemyAI>();
 
     // Dash Sayaçları
     private int knifeDashCounter = 0;
@@ -44,6 +45,14 @@ public class PlayerController : MonoBehaviour
     private Camera mainCamera;
     private PlayerInput playerInput;
     private int originalLayer;
+    private int enemyBulletLayer;
+
+    // Fiziksel Collider2D içermeyen saf görsel halkalar (Kural #6 uyumlu)
+    private Material indicatorMaterial;
+    private LineRenderer proceduralShieldRing;
+    private LineRenderer dashCooldownArc;
+    private float dashReadyFlashTimer = 0f;
+    private bool wasCoolingDownDash = false;
 
     void Start()
     {
@@ -52,19 +61,142 @@ public class PlayerController : MonoBehaviour
         playerInput = GetComponent<PlayerInput>();
         upgradeManager = GetComponent<PlayerUpgradeManager>();
         originalLayer = gameObject.layer;
+        enemyBulletLayer = LayerMask.NameToLayer("EnemyBullet");
 
         if (shieldVisualObj != null)
         {
+            // Çocuk kalkan görselinde olası Collider2D varsa XP toplama alanını büyütmemesi için kapat
+            foreach (Collider2D c in shieldVisualObj.GetComponentsInChildren<Collider2D>(true))
+            {
+                c.enabled = false;
+            }
             shieldVisualObj.SetActive(false);
+        }
+
+        CreateProceduralIndicators();
+    }
+
+    void OnDestroy()
+    {
+        if (indicatorMaterial != null)
+        {
+            Destroy(indicatorMaterial);
+        }
+    }
+
+    void OnDisable()
+    {
+        if (proceduralShieldRing != null) proceduralShieldRing.enabled = false;
+        if (dashCooldownArc != null) dashCooldownArc.enabled = false;
+    }
+
+    private void CreateProceduralIndicators()
+    {
+        Shader s = Shader.Find("Sprites/Default");
+        indicatorMaterial = new Material(s != null ? s : Shader.Find("Unlit/Color"));
+
+        if (shieldVisualObj == null)
+        {
+            GameObject shieldObj = new GameObject("ProceduralShieldRing");
+            shieldObj.transform.SetParent(transform, false);
+            proceduralShieldRing = shieldObj.AddComponent<LineRenderer>();
+            proceduralShieldRing.useWorldSpace = true;
+            proceduralShieldRing.loop = true;
+            proceduralShieldRing.material = indicatorMaterial;
+            proceduralShieldRing.startWidth = 0.11f;
+            proceduralShieldRing.endWidth = 0.11f;
+            proceduralShieldRing.sortingOrder = 15;
+            proceduralShieldRing.enabled = false;
+        }
+
+        if (showDashCooldownArc)
+        {
+            GameObject arcObj = new GameObject("DashCooldownArc");
+            arcObj.transform.SetParent(transform, false);
+            dashCooldownArc = arcObj.AddComponent<LineRenderer>();
+            dashCooldownArc.useWorldSpace = true;
+            dashCooldownArc.loop = false;
+            dashCooldownArc.material = indicatorMaterial;
+            dashCooldownArc.startWidth = 0.055f;
+            dashCooldownArc.endWidth = 0.055f;
+            dashCooldownArc.sortingOrder = 14;
+            dashCooldownArc.numCapVertices = 3;
+            dashCooldownArc.enabled = false;
         }
     }
 
     void Update()
     {
-        isGamepad = playerInput.currentControlScheme == "Gamepad";
-        if (dashTimer > 0) dashTimer -= Time.deltaTime;
+        if (playerInput != null)
+        {
+            isGamepad = playerInput.currentControlScheme == "Gamepad";
+        }
 
+        if (dashTimer > 0f)
+        {
+            wasCoolingDownDash = true;
+            dashTimer -= Time.deltaTime;
+            if (dashTimer <= 0f)
+            {
+                dashTimer = 0f;
+                dashReadyFlashTimer = 0.18f;
+            }
+        }
+        else if (dashReadyFlashTimer > 0f)
+        {
+            dashReadyFlashTimer -= Time.deltaTime;
+        }
+
+        UpdateDashIndicator();
         UpdateActiveShield();
+    }
+
+    private void UpdateDashIndicator()
+    {
+        if (dashCooldownArc == null || !showDashCooldownArc) return;
+
+        if (dashTimer > 0f && dashCooldown > 0.01f)
+        {
+            dashCooldownArc.enabled = true;
+            float fill = Mathf.Clamp01(1f - (dashTimer / dashCooldown));
+            DrawUnderFootArc(fill, new Color(0.85f, 0.95f, 1f, 0.55f));
+        }
+        else if (wasCoolingDownDash && dashReadyFlashTimer > 0f)
+        {
+            dashCooldownArc.enabled = true;
+            float alpha = Mathf.Clamp01(dashReadyFlashTimer / 0.18f);
+            DrawUnderFootArc(1f, new Color(0.3f, 1f, 0.8f, alpha));
+        }
+        else
+        {
+            wasCoolingDownDash = false;
+            dashCooldownArc.enabled = false;
+        }
+    }
+
+    private void DrawUnderFootArc(float fill01, Color col)
+    {
+        const int maxPts = 18;
+        int pts = Mathf.Max(2, Mathf.CeilToInt(maxPts * fill01));
+        dashCooldownArc.positionCount = pts;
+        dashCooldownArc.startColor = col;
+        dashCooldownArc.endColor = col;
+
+        Vector3 center = transform.position + new Vector3(0f, -0.52f, 0f);
+        float radius = 0.42f;
+        float startDeg = 200f;
+        float totalSweep = 140f * fill01;
+
+        for (int i = 0; i < pts; i++)
+        {
+            float t = (float)i / (pts - 1);
+            float rad = (startDeg + totalSweep * t) * Mathf.Deg2Rad;
+            dashCooldownArc.SetPosition(i, new Vector3(
+                center.x + Mathf.Cos(rad) * radius,
+                center.y + Mathf.Sin(rad) * (radius * 0.55f),
+                0f
+            ));
+        }
     }
 
     private void UpdateActiveShield()
@@ -79,17 +211,45 @@ public class PlayerController : MonoBehaviour
                 ApplyShieldEffectsToNearbyEnemies(currentShieldData);
             }
 
+            UpdateProceduralShieldRing();
+
             if (shieldActiveTimer <= 0f)
             {
                 shieldActiveTimer = 0f;
                 currentShieldData = null;
                 shieldedEnemiesThisActivation.Clear();
 
-                if (shieldVisualObj != null)
-                {
-                    shieldVisualObj.SetActive(false);
-                }
+                if (shieldVisualObj != null) shieldVisualObj.SetActive(false);
+                if (proceduralShieldRing != null) proceduralShieldRing.enabled = false;
             }
+        }
+    }
+
+    private void UpdateProceduralShieldRing()
+    {
+        if (proceduralShieldRing == null) return;
+
+        proceduralShieldRing.enabled = true;
+        const int segs = 36;
+        proceduralShieldRing.positionCount = segs;
+        Vector3 c = transform.position;
+        float pulse = 1f + Mathf.Sin(Time.time * 14f) * 0.03f;
+        float r = shieldRadius * pulse;
+
+        // Kalkan bitmeye son 0.4 sn kala yanıp sönerek uyarır
+        float alpha = (shieldActiveTimer < 0.4f)
+            ? Mathf.Lerp(0.25f, 0.95f, (Mathf.Sin(Time.time * 24f) + 1f) * 0.5f)
+            : 0.85f;
+
+        Color col = new Color(0.2f, 0.9f, 1f, alpha);
+        proceduralShieldRing.startColor = col;
+        proceduralShieldRing.endColor = col;
+
+        float step = 360f / segs;
+        for (int i = 0; i < segs; i++)
+        {
+            float rad = (i * step) * Mathf.Deg2Rad;
+            proceduralShieldRing.SetPosition(i, new Vector3(c.x + Mathf.Cos(rad) * r, c.y + Mathf.Sin(rad) * r, 0f));
         }
     }
 
@@ -101,9 +261,13 @@ public class PlayerController : MonoBehaviour
         {
             if (col == null) continue;
 
-            if (col.gameObject.CompareTag("EnemyBullet"))
+            // Boss mermileri dahil (Untagged olsa bile EnemyBullet bileşeni veya katmanı taşıyan) tüm düşman mermilerini temizle
+            bool isEnemyProjectile = col.TryGetComponent<EnemyBullet>(out _) ||
+                                     col.gameObject.CompareTag("EnemyBullet") ||
+                                     (enemyBulletLayer >= 0 && col.gameObject.layer == enemyBulletLayer);
+
+            if (isEnemyProjectile)
             {
-                col.gameObject.SendMessage("Deactivate", SendMessageOptions.DontRequireReceiver);
                 col.gameObject.SetActive(false);
             }
         }
@@ -152,7 +316,7 @@ public class PlayerController : MonoBehaviour
                 rb.rotation = aimAngle;
             }
         }
-        else
+        else if (mainCamera != null)
         {
             Vector2 mouseWorldPosition = mainCamera.ScreenToWorldPoint(aimInput);
             Vector2 aimDirection = mouseWorldPosition - rb.position;
@@ -173,7 +337,9 @@ public class PlayerController : MonoBehaviour
 
     void OnDash(InputValue value)
     {
-        if (value.isPressed && dashTimer <= 0 && !isDashing)
+        if (Time.timeScale == 0f) return;
+
+        if (value.isPressed && dashTimer <= 0f && !isDashing)
         {
             StartCoroutine(DashRoutine());
         }
@@ -188,10 +354,10 @@ public class PlayerController : MonoBehaviour
         Vector2 dashDir = moveInput != Vector2.zero ? moveInput.normalized : (Vector2)transform.up;
         rb.velocity = dashDir * dashSpeed;
 
-        UpgradeLevelData fireDashData = upgradeManager.GetUpgradeLevelData(UpgradeID.FireDash);
-        UpgradeLevelData knifeData = upgradeManager.GetUpgradeLevelData(UpgradeID.DashKnives);
-        UpgradeLevelData smashData = upgradeManager.GetUpgradeLevelData(UpgradeID.GroundSmash);
-        UpgradeLevelData shieldData = upgradeManager.GetUpgradeLevelData(UpgradeID.Shield);
+        UpgradeLevelData fireDashData = upgradeManager != null ? upgradeManager.GetUpgradeLevelData(UpgradeID.FireDash) : null;
+        UpgradeLevelData knifeData = upgradeManager != null ? upgradeManager.GetUpgradeLevelData(UpgradeID.DashKnives) : null;
+        UpgradeLevelData smashData = upgradeManager != null ? upgradeManager.GetUpgradeLevelData(UpgradeID.GroundSmash) : null;
+        UpgradeLevelData shieldData = upgradeManager != null ? upgradeManager.GetUpgradeLevelData(UpgradeID.Shield) : null;
 
         // 1. DashKnives: Belirlenen dash aralığına ulaşıldığında etrafa bıçak savur
         if (knifeData != null && dashKnifePrefab != null)
@@ -223,11 +389,13 @@ public class PlayerController : MonoBehaviour
                 {
                     shieldVisualObj.SetActive(true);
                 }
+
+                CombatVfxHelper.SpawnExpandingRing(transform.position, shieldRadius, new Color(0.25f, 0.95f, 1f, 0.85f), 0.2f, 0.14f);
             }
         }
 
         float timePassed = 0f;
-        float fireSpawnInterval = 0.1f;
+        float fireSpawnInterval = 0.08f;
         float nextFireSpawnTime = 0f;
 
         while (timePassed < dashDuration)
@@ -276,17 +444,27 @@ public class PlayerController : MonoBehaviour
 
             if (bulletScript != null)
             {
+                bulletScript.destroyOnDeactivate = true;
                 bulletScript.Fire(dir, 0, 0, null, null, null, null, true, knifeDamage, knifeSize);
-                Destroy(knife, bulletScript.lifeTime + 0.1f);
+            }
+            else
+            {
+                Destroy(knife, 2f);
             }
         }
     }
 
     private void PerformGroundSmash(UpgradeLevelData smashData)
     {
-        float radius = smashData.secondaryValue;
+        float radius = smashData.secondaryValue > 0f ? smashData.secondaryValue : 2.6f;
         int smashDamage = (int)smashData.primaryValue;
         float knockback = smashData.knockbackForce;
+
+        CombatVfxHelper.SpawnExpandingRing(transform.position, radius, new Color(1f, 0.6f, 0.15f, 0.9f), 0.25f, 0.18f);
+        if (GameFeelManager.Instance != null)
+        {
+            GameFeelManager.Instance.ShakeCamera(0.12f, 0.14f);
+        }
 
         Collider2D[] hitEnemies = Physics2D.OverlapCircleAll(transform.position, radius);
 

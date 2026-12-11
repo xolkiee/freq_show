@@ -182,7 +182,7 @@ MonoBehaviour:
   enemyLayer:
     serializedVersion: 2
     m_Bits: 0
-  contactDamage: 1
+  contactDamage: 4
   damageInterval: 0.6
   enemyBulletPrefab: {fileID: 3103807282931333848, guid: be0d46dbb2097024587d550eca91e444, type: 3}
   firePoint: {fileID: 0}
@@ -201,7 +201,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be2aa247b154ee941b2405de1f3b3da4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 17
+  maxHealth: 20
   overallDropChance: 1
   minDropCount: 1
   maxDropCount: 1

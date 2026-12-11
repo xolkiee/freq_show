@@ -12,30 +12,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: DamageAura
   m_EditorClassIdentifier: 
-  upgradeName: DamageAura
-  description: 
+  upgradeName: "Bas Rezonans Auras\u0131"
+  description: "\xC7evrendeki d\xFC\u015Fmanlara s\xFCrekli ses dalgas\u0131 hasar\u0131 verir; bas y\xFCkseldik\xE7e geni\u015Fler."
   group: 3
   id: 16
   mutuallyExclusiveWith: []
   levels:
-  - primaryValue: 4
+  - primaryValue: 5
     secondaryValue: 2.2
     extraCount: 0
     dashInterval: 0
     sizeMultiplier: 0
     speedMultiplier: 1
     knockbackForce: 1.5
-  - primaryValue: 7
-    secondaryValue: 2.8
+  - primaryValue: 8
+    secondaryValue: 2.75
     extraCount: 0
     dashInterval: 0
     sizeMultiplier: 0
-    speedMultiplier: 1.15
+    speedMultiplier: 1.2
     knockbackForce: 2
-  - primaryValue: 11
-    secondaryValue: 3.5
+  - primaryValue: 12
+    secondaryValue: 3.35
     extraCount: 0
     dashInterval: 0
     sizeMultiplier: 0
-    speedMultiplier: 1.35
+    speedMultiplier: 1.4
     knockbackForce: 2.5

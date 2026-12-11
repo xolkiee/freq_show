@@ -12,31 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: DashKnives
   m_EditorClassIdentifier: 
-  upgradeName: Dash Knives
-  description: 
+  upgradeName: "B\u0131\xE7ak Yelpazesi"
+  description: "Belirli dash say\u0131s\u0131nda bir 360\xB0 etrafa keskin b\u0131\xE7aklar f\u0131rlat\u0131r."
   group: 2
   id: 3
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 3236d2069a663444aa37dc688818a4e6, type: 2}
   levels:
-  - primaryValue: 13
+  - primaryValue: 14
     secondaryValue: 0
     extraCount: 6
-    dashInterval: 4
-    sizeMultiplier: 0
-    speedMultiplier: 0
-    knockbackForce: 0
-  - primaryValue: 18
-    secondaryValue: 0
-    extraCount: 8
     dashInterval: 3
-    sizeMultiplier: 0
+    sizeMultiplier: 0.9
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 25
+  - primaryValue: 20
+    secondaryValue: 0
+    extraCount: 9
+    dashInterval: 2
+    sizeMultiplier: 1
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 26
     secondaryValue: 0
     extraCount: 12
     dashInterval: 2
-    sizeMultiplier: 0
+    sizeMultiplier: 1.15
     speedMultiplier: 0
     knockbackForce: 0

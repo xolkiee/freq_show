@@ -4,24 +4,25 @@ using System.Collections.Generic;
 
 public class CharacterSelectManager : MonoBehaviour
 {
-    [Header("Karakter Prefablarý")]
+    [Header("Karakter Prefablarï¿½")]
     public GameObject heavyPrefab;
     public GameObject agilePrefab;
 
-    [Header("Lobide Bekleyen Önizleme Objeleri")]
+    [Header("Lobide Bekleyen ï¿½nizleme Objeleri")]
     public GameObject heavyPreviewObj;
     public GameObject agilePreviewObj;
 
-    [Header("Önizleme Renkleri")]
-    public Color defaultColor = new Color(0.45f, 0.45f, 0.45f, 1f); // Kimse seçmiyorken soluk
-    public Color player1HoverColor = Color.cyan;                     // Ýlk basan (P1)
-    public Color player2HoverColor = Color.yellow;                   // Ýkinci basan (P2)
-    public Color bothHoverColor = Color.white;                       // Ýkisi de ayný karakterdeyken
+    [Header("ï¿½nizleme Renkleri")]
+    public Color defaultColor = new Color(0.45f, 0.45f, 0.45f, 1f); // Kimse seï¿½miyorken soluk
+    public Color player1HoverColor = Color.cyan;                     // ï¿½lk basan (P1)
+    public Color player2HoverColor = Color.yellow;                   // ï¿½kinci basan (P2)
+    public Color bothHoverColor = Color.white;                       // ï¿½kisi de aynï¿½ karakterdeyken
 
-    [Header("UI ve Yönetim")]
+    [Header("UI ve Yï¿½netim")]
     public GameObject selectionUI;
     private PlayerInputManager inputManager;
     public int currentPlayers = 0;
+    public bool HasPendingSelectingPlayer => deviceHoverIndex != null && deviceHoverIndex.Count > 0;
     private bool isGameStarted = false;
 
     // Index 0: Heavy, Index 1: Agile
@@ -54,7 +55,7 @@ public class CharacterSelectManager : MonoBehaviour
     {
         if (isGameStarted || currentPlayers >= 2) return;
 
-        // --- KLAVYE KONTROLLERÝ ---
+        // --- KLAVYE KONTROLLERï¿½ ---
         if (Keyboard.current != null)
         {
             HandleDeviceInput(
@@ -66,7 +67,7 @@ public class CharacterSelectManager : MonoBehaviour
             );
         }
 
-        // --- GAMEPAD KONTROLLERÝ ---
+        // --- GAMEPAD KONTROLLERï¿½ ---
         foreach (var gamepad in Gamepad.all)
         {
             HandleDeviceInput(
@@ -88,7 +89,7 @@ public class CharacterSelectManager : MonoBehaviour
     {
         if (IsDeviceAlreadySpawned(device)) return;
 
-        // Cihaz ilk defa bir tuþa bastýðýnda sýraya göre P1 (0) veya P2 (1) olarak kaydet
+        // Cihaz ilk defa bir tuï¿½a bastï¿½ï¿½ï¿½nda sï¿½raya gï¿½re P1 (0) veya P2 (1) olarak kaydet
         if (!deviceHoverIndex.ContainsKey(device))
         {
             if (selectHeavyBtn.wasPressedThisFrame || selectAgileBtn.wasPressedThisFrame || readyBtn.wasPressedThisFrame)
@@ -141,7 +142,7 @@ public class CharacterSelectManager : MonoBehaviour
 
                 SpawnPlayer(selectablePrefabs[selectedIndex], scheme, device, spawnPos);
 
-                // Diðer bekleyen oyuncu ayný karakterdeyse otomatik boþta olana kaydýr
+                // Diï¿½er bekleyen oyuncu aynï¿½ karakterdeyse otomatik boï¿½ta olana kaydï¿½r
                 int remainingIndex = 1 - selectedIndex;
                 List<InputDevice> waitingDevices = new List<InputDevice>(deviceHoverIndex.Keys);
                 foreach (var d in waitingDevices)

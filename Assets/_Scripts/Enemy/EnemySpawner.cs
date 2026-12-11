@@ -363,8 +363,9 @@ public class EnemySpawner : MonoBehaviour
     public float GetCurrentSpawnInterval()
     {
         float multiplier = affectTimerBySubBass ? fftMultiplier : 1f;
-        float finalInterval = baseSpawnInterval * multiplier;
-        return Mathf.Max(finalInterval, 0.1f);
+        float safeFloor = Mathf.Max(minSpawnInterval, 0.55f);
+        float finalInterval = Mathf.Max(baseSpawnInterval, safeFloor) * multiplier;
+        return Mathf.Max(finalInterval, 0.25f);
     }
 
     private EnemySpawnOption GetWeightedRandomFromList(List<EnemySpawnOption> options)

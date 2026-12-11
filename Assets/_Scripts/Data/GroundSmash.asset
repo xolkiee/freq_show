@@ -12,31 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: GroundSmash
   m_EditorClassIdentifier: 
-  upgradeName: Ground Smash
-  description: 
+  upgradeName: "Deprem Darbesi"
+  description: "Dash sonunda yere vurarak yak\u0131ndaki d\xFC\u015Fmanlara alan hasar\u0131 verir ve savurur."
   group: 2
   id: 8
   mutuallyExclusiveWith:
-  - {fileID: 11400000, guid: f2a985afbb6cfc74782da384ae24466d, type: 2}
+  - {fileID: 11400000, guid: 35151bfe9e69f9b49a10a8e8593b437f, type: 2}
   levels:
-  - primaryValue: 15
-    secondaryValue: 2.5
+  - primaryValue: 18
+    secondaryValue: 2.6
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 12
-  - primaryValue: 25
+  - primaryValue: 28
     secondaryValue: 3.3
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 16
-  - primaryValue: 40
-    secondaryValue: 4.2
+  - primaryValue: 42
+    secondaryValue: 4.1
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
-    knockbackForce: 22
+    knockbackForce: 20

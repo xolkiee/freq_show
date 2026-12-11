@@ -12,28 +12,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: MultiShot
   m_EditorClassIdentifier: 
-  upgradeName: Multi Shot
-  description: 
+  upgradeName: "\xC7oklu At\u0131\u015F"
+  description: "Her ate\u015Fte yelpaze \u015Feklinde ekstra mermi f\u0131rlat\u0131r."
   group: 0
   id: 14
   mutuallyExclusiveWith: []
   levels:
   - primaryValue: 1
-    secondaryValue: 0.65
+    secondaryValue: 0.7
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 2
-    secondaryValue: 0.55
+    secondaryValue: 0.58
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
   - primaryValue: 3
-    secondaryValue: 0.48
+    secondaryValue: 0.5
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0

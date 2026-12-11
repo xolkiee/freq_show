@@ -12,31 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: FireDash
   m_EditorClassIdentifier: 
-  upgradeName: Fire Dash
-  description: 
+  upgradeName: "Alevli At\u0131lma"
+  description: "Dash atarken arkanda d\xFC\u015Fmanlar\u0131 yakan bir ate\u015F izi b\u0131rak\u0131rs\u0131n."
   group: 2
   id: 2
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 000cb6ef5b3f95f409179e9151375782, type: 2}
   levels:
-  - primaryValue: 4
-    secondaryValue: 2
+  - primaryValue: 6
+    secondaryValue: 2.2
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 0.5
+    sizeMultiplier: 0.75
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 7
-    secondaryValue: 3
+  - primaryValue: 10
+    secondaryValue: 2.8
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 0.9
+    sizeMultiplier: 1.05
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 11
-    secondaryValue: 4
+  - primaryValue: 16
+    secondaryValue: 3.5
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.5
+    sizeMultiplier: 1.4
     speedMultiplier: 0
     knockbackForce: 0

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: RicochetBullet
   m_EditorClassIdentifier: 
-  upgradeName: Ricochet Bullet
-  description: 
+  upgradeName: "Seken Mermi"
+  description: "Vurulan d\xFC\u015Fmandan en yak\u0131ndaki yeni bir d\xFC\u015Fmana otomatik seker."
   group: 0
   id: 1
   mutuallyExclusiveWith:
@@ -33,7 +33,7 @@ MonoBehaviour:
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 4
+  - primaryValue: 3
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1

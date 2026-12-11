@@ -172,7 +172,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 14c0f1ab962a8ab4fbbcb0c2aa2c40cc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 400
+  maxHealth: 1450
   overallDropChance: 1
   minDropCount: 1
   maxDropCount: 1

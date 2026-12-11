@@ -12,27 +12,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: Magnet
   m_EditorClassIdentifier: 
-  upgradeName: Magnet
-  description: 
+  upgradeName: "Manyetik Alan"
+  description: "EXP ta\u015Flar\u0131n\u0131 daha uzaktan kendine \xE7ekmeni sa\u011Flar."
   group: 3
   id: 15
   mutuallyExclusiveWith: []
   levels:
-  - primaryValue: 2
+  - primaryValue: 1.8
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 4
+  - primaryValue: 3.5
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 6
+  - primaryValue: 5.5
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1

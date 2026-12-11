@@ -12,31 +12,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: MagmaPool
   m_EditorClassIdentifier: 
-  upgradeName: Magma Pool
-  description: 
+  upgradeName: "Magma Havuzu"
+  description: "Mermilerin \xE7arpt\u0131\u011F\u0131 yerde d\xFC\u015Fmanlar\u0131 s\xFCrekli yakan lav alan\u0131 b\u0131rak\u0131r."
   group: 1
   id: 7
-  mutuallyExclusiveWith:
-  - {fileID: 11400000, guid: 3f14dbddf804f344681d36d87b46fb16, type: 2}
+  mutuallyExclusiveWith: []
   levels:
-  - primaryValue: 5
-    secondaryValue: 2
+  - primaryValue: 6
+    secondaryValue: 2.2
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 0.5
+    sizeMultiplier: 0.65
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 9
+  - primaryValue: 10
     secondaryValue: 3
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 0.9
+    sizeMultiplier: 0.95
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 14
-    secondaryValue: 4
+  - primaryValue: 15
+    secondaryValue: 3.8
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.5
+    sizeMultiplier: 1.3
     speedMultiplier: 0
     knockbackForce: 0

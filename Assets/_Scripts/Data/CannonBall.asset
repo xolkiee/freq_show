@@ -12,31 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: CannonBall
   m_EditorClassIdentifier: 
-  upgradeName: Cannon Ball
-  description: 
+  upgradeName: "G\xFClle Mermi"
+  description: "A\u011F\u0131r, b\xFCy\xFCk ve y\xFCksek hasarl\u0131 mermiler; d\xFC\u015Fmanlar\u0131 sert\xE7e geri iter."
   group: 1
   id: 6
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 0a171f0aa12a1754dac9528a1704a3fc, type: 2}
   levels:
-  - primaryValue: 12
+  - primaryValue: 10
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.15
-    speedMultiplier: 0.78
+    sizeMultiplier: 1.18
+    speedMultiplier: 0.8
     knockbackForce: 10
-  - primaryValue: 24
+  - primaryValue: 18
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.28
-    speedMultiplier: 0.72
+    sizeMultiplier: 1.3
+    speedMultiplier: 0.74
     knockbackForce: 15
-  - primaryValue: 40
+  - primaryValue: 28
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.4
-    speedMultiplier: 0.65
-    knockbackForce: 22
+    sizeMultiplier: 1.45
+    speedMultiplier: 0.68
+    knockbackForce: 20

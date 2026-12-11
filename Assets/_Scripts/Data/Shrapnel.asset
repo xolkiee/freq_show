@@ -12,31 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b66f31fcfb224b4c83a44424a704318, type: 3}
   m_Name: Shrapnel
   m_EditorClassIdentifier: 
-  upgradeName: Shrapnel
-  description: 
+  upgradeName: "\u015Earapnel Patlamas\u0131"
+  description: "Mermiler \xE7arpt\u0131\u011F\u0131nda 360\xB0 etrafa sa\xE7\u0131lan par\xE7ac\u0131klara b\xF6l\xFCn\xFCr."
   group: 1
   id: 5
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 996ee1f9307e21b4f820f17115816662, type: 2}
   levels:
-  - primaryValue: 3
-    secondaryValue: 0.45
-    extraCount: 0
+  - primaryValue: 4
+    secondaryValue: 0.4
+    extraCount: 4
     dashInterval: 1
-    sizeMultiplier: 0.5
+    sizeMultiplier: 0.55
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 5
-    secondaryValue: 0.55
-    extraCount: 0
+  - primaryValue: 6
+    secondaryValue: 0.48
+    extraCount: 6
     dashInterval: 1
     sizeMultiplier: 0.65
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 7
-    secondaryValue: 0.7
-    extraCount: 0
+  - primaryValue: 8
+    secondaryValue: 0.55
+    extraCount: 8
     dashInterval: 1
-    sizeMultiplier: 0.8
+    sizeMultiplier: 0.75
     speedMultiplier: 0
     knockbackForce: 0
