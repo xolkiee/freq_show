@@ -17,20 +17,20 @@ public class ChargerAI : EnemyAI
     [Tooltip("Geri itme (knockback) direnci: 0.25 = normal düşmanın %25'i kadar savrulur")]
     [Range(0f, 1f)]
     public float knockbackMultiplier = 0.25f;
-    public int contactDamage = 10;
+    public int contactDamage = 25;
     public float contactDamageInterval = 0.8f;
 
     [Header("Hücum (Dash) Mesafe ve Hız Ayarları")]
-    public float triggerDistance = 7.5f;   // Bu mesafeye girince hücum hazırlığına başlar
-    public float dashSpeed = 16f;          // Atılma hızı
-    public float dashDuration = 0.45f;     // Atılma süresi
-    public int dashDamage = 20;            // Hücum sırasında çarparsa vereceği yüksek hasar
-    public float chargeCooldown = 3f;      // İki hücum arası bekleme süresi
+    public float triggerDistance = 8.0f;   // Bu mesafeye girince hücum hazırlığına başlar
+    public float dashSpeed = 10.0f;        // Atılma hızı (Normal: 2.0 / Dash: 10.0)
+    public float dashDuration = 0.65f;     // Atılma süresi (~6.5m)
+    public int dashDamage = 25;            // Hücum ve temas hasarı: 25
+    public float chargeCooldown = 1.5f;    // Toparlanma sonrası tekrar hücum bekleme süresi
 
     [Header("Uyarı Çizgisi (Telegraph) ve Toparlanma")]
-    public float telegraphDuration = 1.1f; // Uyarı çizgisinin yerde kalma süresi
-    public float lockDirectionTime = 0.25f;// Atılmadan kaç saniye önce yönün kilitleneceği
-    public float recoveryDuration = 1.2f;  // Hücum sonrası yorgun bekleme süresi
+    public float telegraphDuration = 0.6f; // 0.6 sn dash uyarısı
+    public float lockDirectionTime = 0.18f;// Atılmadan kaç saniye önce yönün kilitleneceği
+    public float recoveryDuration = 1.0f;  // 1.0 sn hücum sonrası bekleme süresi
 
     [Header("FFT (Bas) Senkronizasyonu")]
     [Tooltip("Açıkken uyarı süresi dolduğunda sıradaki ilk Bas/Kick vuruşunu yakalayıp tam beat üzerinde atılır")]

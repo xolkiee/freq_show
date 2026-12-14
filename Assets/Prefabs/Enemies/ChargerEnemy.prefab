@@ -32,7 +32,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 4.379535, y: 2.651897, z: 0}
-  m_LocalScale: {x: 0.7, y: 0.7, z: 1}
+  m_LocalScale: {x: 1.2, y: 1.2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -159,7 +159,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 1.12, y: 1.12}
   m_EdgeRadius: 0
 --- !u!114 &7769970485947089910
 MonoBehaviour:
@@ -173,24 +173,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7416f241f16b54745b550a95b0e25dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 1.8
+  moveSpeed: 2
   stoppingDistance: 10
   playerTarget: {fileID: 0}
   knockbackMultiplier: 0.25
-  contactDamage: 10
-  contactDamageInterval: 0.8
-  triggerDistance: 7.5
-  dashSpeed: 16
-  dashDuration: 0.45
-  dashDamage: 20
-  chargeCooldown: 3
-  telegraphDuration: 1.1
-  lockDirectionTime: 0.25
-  recoveryDuration: 1.2
+  contactDamage: 25
+  contactDamageInterval: 0.85
+  triggerDistance: 10
+  dashSpeed: 15
+  dashDuration: 0.65
+  dashDamage: 25
+  chargeCooldown: 1.5
+  telegraphDuration: 0.6
+  lockDirectionTime: 0.18
+  recoveryDuration: 1
   syncDashWithBassBeat: 1
   maxBassWaitWindow: 0.45
   bassLinePulseMultiplier: 0.65
-  lineWidth: 0.22
+  lineWidth: 0.3
   aimLineColor: {r: 0.65, g: 0.05, b: 0.1, a: 0.65}
   lockedLineColor: {r: 1, g: 0.15, b: 0.2, a: 0.95}
 --- !u!114 &5883820300512885961
@@ -205,7 +205,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be2aa247b154ee941b2405de1f3b3da4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 85
+  maxHealth: 115
+  enemyHitFlashColor: {r: 1, g: 0.92, b: 0.92, a: 1}
+  enemyHitFlashDuration: 0.065
   overallDropChance: 1
   minDropCount: 1
   maxDropCount: 3

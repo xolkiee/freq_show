@@ -33,6 +33,12 @@ public static class GameEvents
         OnHealthChanged?.Invoke(playerIndex, currentHealth, maxHealth);
     }
 
+    public static event Action<int> OnPlayerUpgradesChanged;
+    public static void TriggerPlayerUpgradesChanged(int playerIndex)
+    {
+        OnPlayerUpgradesChanged?.Invoke(playerIndex);
+    }
+
     // --- MÜZİK, RİTİM VE ARENA İLERLEME KANALLARI ---
     public static event Action OnKickHit;
     public static void TriggerKickHit() => OnKickHit?.Invoke();

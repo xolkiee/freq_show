@@ -8,7 +8,7 @@ public class ArenaHudController : MonoBehaviour
 {
     public static ArenaHudController Instance;
 
-    public bool IsPaused => isPaused;
+    public bool IsPaused => isPaused || isResumeCountdownActive;
 
     private Canvas overlayCanvas;
 
@@ -24,8 +24,32 @@ public class ArenaHudController : MonoBehaviour
     private readonly Dictionary<int, float> playerHealthRatios = new Dictionary<int, float>();
     private float damageFlashAlpha = 0f;
 
-    // 3. Duraklatma (Pause) Ekranı
+    // 3. Duraklatma (Pause) Ekranı, Sadece Durduran Oyuncu Kontrolü & 3-2-1 Geri Sayım
     private GameObject pauseRoot;
+    private TextMeshProUGUI pausePlayerHeaderText;
+    private Transform pauseSkillsContainer;
+    private TextMeshProUGUI pauseEmptySkillsText;
+    private int activePausePlayerIndex = 0;
+    private InputDevice activePauseDevice;
+    private int selectedPauseButtonIndex = 0; // 0: Devam Et, 1: Yeniden Başlat
+    private bool prevStickLeft = false;
+    private bool prevStickRight = false;
+
+    private readonly Image[] pauseButtonBorders = new Image[2];
+    private readonly Image[] pauseButtonFills = new Image[2];
+    private readonly RectTransform[] pauseButtonRects = new RectTransform[2];
+    private readonly Color[] pauseButtonBaseColors = new Color[2]
+    {
+        new Color(0.15f, 0.65f, 0.50f, 1f),
+        new Color(0.70f, 0.22f, 0.28f, 1f)
+    };
+
+    private GameObject countdownRoot;
+    private TextMeshProUGUI countdownNumberText;
+    private bool isResumeCountdownActive = false;
+    private float countdownRemaining = 0f;
+    private const float CountdownStepDuration = 0.45f; // 3 x 0.45s = 1.35s hızlı geri sayım
+
     private bool isPaused = false;
     private float kickFlash = 0f;
 
@@ -102,9 +126,36 @@ public class ArenaHudController : MonoBehaviour
 
     void Update()
     {
+        UpdateResumeCountdown();
         HandlePauseInputs();
         UpdateTrackProgressHud();
         UpdateLowHealthDangerFrame();
+    }
+
+    private void UpdateResumeCountdown()
+    {
+        if (!isResumeCountdownActive) return;
+
+        countdownRemaining -= Time.unscaledDeltaTime;
+        if (countdownRemaining <= 0f)
+        {
+            FinishUnpause();
+            return;
+        }
+
+        int displayNum = Mathf.Clamp(Mathf.CeilToInt(countdownRemaining / CountdownStepDuration), 1, 3);
+        float stepProgress = (countdownRemaining % CountdownStepDuration) / CountdownStepDuration;
+        if (stepProgress <= 0.001f) stepProgress = 1f;
+
+        if (countdownNumberText != null)
+        {
+            countdownNumberText.text = displayNum.ToString();
+            float scale = Mathf.Lerp(0.88f, 1.32f, stepProgress);
+            countdownNumberText.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            countdownNumberText.color = displayNum == 1
+                ? new Color(0.32f, 1f, 0.62f, 1f)
+                : new Color(0.42f, 0.94f, 1f, 1f);
+        }
     }
 
     private void UpdateLowHealthDangerFrame()
@@ -168,48 +219,216 @@ public class ArenaHudController : MonoBehaviour
         if (GameManager.Instance.currentState != GameManager.GameState.Playing ||
             LevelUpManager.isGamePausedForLevelUp)
         {
-            if (isPaused)
+            if (isPaused || isResumeCountdownActive)
             {
                 SetPaused(false);
             }
             return;
         }
 
-        bool togglePressed = false;
-        bool restartPressed = false;
+        // Geri sayım oynarken yeni girdi alma
+        if (isResumeCountdownActive) return;
 
-        if (Keyboard.current != null)
+        // 1. Oyun akıyorken herhangi bir cihaz duraklatabilir
+        if (!isPaused)
         {
-            if (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame)
-                togglePressed = true;
+            if (Keyboard.current != null &&
+                (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame))
+            {
+                int idx = FindPlayerIndexByDevice(Keyboard.current);
+                SetPaused(true, idx, Keyboard.current);
+                return;
+            }
 
-            if (isPaused && Keyboard.current.rKey.wasPressedThisFrame)
-                restartPressed = true;
+            foreach (Gamepad gp in Gamepad.all)
+            {
+                if (gp != null && gp.startButton.wasPressedThisFrame)
+                {
+                    int idx = FindPlayerIndexByDevice(gp);
+                    SetPaused(true, idx, gp);
+                    return;
+                }
+            }
+            return;
         }
 
-        foreach (Gamepad gp in Gamepad.all)
+        // 2. Oyun duraklatılmışken YALNIZCA oyunu durduran cihaz işlem yapabilir!
+        if (activePauseDevice is Keyboard kb)
         {
-            if (gp == null) continue;
-            if (gp.startButton.wasPressedThisFrame)
-                togglePressed = true;
+            if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)
+            {
+                StartResumeCountdown();
+                return;
+            }
 
-            if (isPaused && gp.selectButton.wasPressedThisFrame)
-                restartPressed = true;
+            if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+            {
+                SetSelectedPauseButton(0);
+            }
+            else if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+            {
+                SetSelectedPauseButton(1);
+            }
+            else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
+            {
+                ExecuteSelectedPauseButton();
+            }
+            else if (kb.rKey.wasPressedThisFrame)
+            {
+                OnRestartClicked();
+            }
         }
-
-        if (togglePressed)
+        else if (activePauseDevice is Gamepad gp)
         {
-            SetPaused(!isPaused);
+            if (gp.startButton.wasPressedThisFrame || gp.buttonEast.wasPressedThisFrame)
+            {
+                StartResumeCountdown();
+                return;
+            }
+
+            float stickX = gp.leftStick.x.ReadValue();
+            bool stickLeftNow = stickX < -0.55f;
+            bool stickRightNow = stickX > 0.55f;
+
+            if (gp.dpad.left.wasPressedThisFrame || (stickLeftNow && !prevStickLeft))
+            {
+                SetSelectedPauseButton(0);
+            }
+            else if (gp.dpad.right.wasPressedThisFrame || (stickRightNow && !prevStickRight))
+            {
+                SetSelectedPauseButton(1);
+            }
+
+            prevStickLeft = stickLeftNow;
+            prevStickRight = stickRightNow;
+
+            if (gp.buttonSouth.wasPressedThisFrame)
+            {
+                ExecuteSelectedPauseButton();
+            }
+            else if (gp.selectButton.wasPressedThisFrame)
+            {
+                OnRestartClicked();
+            }
         }
-        else if (isPaused && restartPressed)
+    }
+
+    private void SetSelectedPauseButton(int index)
+    {
+        selectedPauseButtonIndex = Mathf.Clamp(index, 0, 1);
+        UpdatePauseButtonVisuals();
+    }
+
+    private void ExecuteSelectedPauseButton()
+    {
+        if (selectedPauseButtonIndex == 0)
+        {
+            StartResumeCountdown();
+        }
+        else
         {
             OnRestartClicked();
         }
     }
 
-    public void SetPaused(bool pauseState)
+    private void UpdatePauseButtonVisuals()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            bool isSelected = (i == selectedPauseButtonIndex);
+            if (pauseButtonBorders[i] != null)
+            {
+                pauseButtonBorders[i].color = isSelected
+                    ? new Color(1f, 1f, 1f, 0.98f)
+                    : new Color(0.35f, 0.42f, 0.55f, 0.35f);
+            }
+            if (pauseButtonFills[i] != null)
+            {
+                Color baseCol = pauseButtonBaseColors[i];
+                pauseButtonFills[i].color = isSelected
+                    ? Color.Lerp(baseCol, Color.white, 0.14f)
+                    : new Color(baseCol.r * 0.45f, baseCol.g * 0.45f, baseCol.b * 0.45f, 0.85f);
+            }
+            if (pauseButtonRects[i] != null)
+            {
+                float s = isSelected ? 1.06f : 0.96f;
+                pauseButtonRects[i].localScale = new Vector3(s, s, 1f);
+            }
+        }
+    }
+
+    private void StartResumeCountdown()
+    {
+        if (!isPaused || isResumeCountdownActive) return;
+
+        isResumeCountdownActive = true;
+        countdownRemaining = CountdownStepDuration * 3f;
+
+        if (pauseRoot != null) pauseRoot.SetActive(false);
+        if (countdownRoot != null) countdownRoot.SetActive(true);
+    }
+
+    private void FinishUnpause()
+    {
+        isResumeCountdownActive = false;
+        isPaused = false;
+        activePauseDevice = null;
+
+        if (countdownRoot != null) countdownRoot.SetActive(false);
+        if (pauseRoot != null) pauseRoot.SetActive(false);
+
+        if (MusicManager.Instance != null)
+        {
+            MusicManager.Instance.SetMenuPause(false);
+        }
+
+        if (!LevelUpManager.isGamePausedForLevelUp &&
+            GameManager.Instance != null &&
+            GameManager.Instance.currentState == GameManager.GameState.Playing)
+        {
+            Time.timeScale = 1f;
+        }
+    }
+
+    private int FindPlayerIndexByDevice(InputDevice device)
+    {
+        if (device != null)
+        {
+            foreach (PlayerInput pi in PlayerInput.all)
+            {
+                if (pi == null) continue;
+                foreach (InputDevice d in pi.devices)
+                {
+                    if (d == device)
+                    {
+                        return pi.playerIndex;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    public void SetPaused(bool pauseState, int pausingPlayerIndex = 0, InputDevice pausingDevice = null)
     {
         isPaused = pauseState;
+        isResumeCountdownActive = false;
+
+        if (countdownRoot != null) countdownRoot.SetActive(false);
+
+        if (isPaused)
+        {
+            activePausePlayerIndex = Mathf.Clamp(pausingPlayerIndex, 0, 1);
+            activePauseDevice = pausingDevice ?? Keyboard.current;
+            prevStickLeft = false;
+            prevStickRight = false;
+            SetSelectedPauseButton(0);
+            RefreshPauseSkillsPanel(activePausePlayerIndex);
+        }
+        else
+        {
+            activePauseDevice = null;
+        }
 
         if (pauseRoot != null)
         {
@@ -233,13 +452,183 @@ public class ArenaHudController : MonoBehaviour
         }
     }
 
+    private void RefreshPauseSkillsPanel(int playerIndex)
+    {
+        if (pauseSkillsContainer == null) return;
+
+        for (int i = pauseSkillsContainer.childCount - 1; i >= 0; i--)
+        {
+            Destroy(pauseSkillsContainer.GetChild(i).gameObject);
+        }
+
+        PlayerUpgradeManager upgradeMgr = null;
+        foreach (PlayerInput pi in PlayerInput.all)
+        {
+            if (pi != null && pi.playerIndex == playerIndex)
+            {
+                upgradeMgr = pi.GetComponent<PlayerUpgradeManager>();
+                break;
+            }
+        }
+
+        int ownedCount = upgradeMgr != null ? upgradeMgr.activeUpgrades.Count : 0;
+        int maxSlots = upgradeMgr != null ? upgradeMgr.maxSkillSlots : 6;
+
+        if (pausePlayerHeaderText != null)
+        {
+            Color pColor = playerIndex == 0
+                ? new Color(0.24f, 0.94f, 0.56f, 1f)
+                : new Color(0.28f, 0.80f, 1.00f, 1f);
+            pausePlayerHeaderText.color = pColor;
+            pausePlayerHeaderText.text = $"OYUNCU {playerIndex + 1}  —  AKTİF YETENEKLER ({ownedCount} / {maxSlots})";
+        }
+
+        if (pauseEmptySkillsText != null)
+        {
+            pauseEmptySkillsText.gameObject.SetActive(ownedCount == 0);
+        }
+
+        if (upgradeMgr == null || ownedCount == 0) return;
+
+        // 2 sütun x 3 satır grid yerleşimi (toplam 800x380 alan içinde)
+        const float cardW = 388f;
+        const float cardH = 114f;
+        const float gapX = 20f;
+        const float gapY = 14f;
+
+        for (int i = 0; i < upgradeMgr.activeUpgrades.Count; i++)
+        {
+            ActiveUpgrade active = upgradeMgr.activeUpgrades[i];
+            if (active == null || active.data == null) continue;
+
+            int col = i % 2;
+            int row = i / 2;
+
+            float x = col * (cardW + gapX);
+            float y = -row * (cardH + gapY);
+
+            CreatePauseSkillCard(pauseSkillsContainer, active, new Vector2(x, y), new Vector2(cardW, cardH));
+        }
+    }
+
+    private void CreatePauseSkillCard(Transform parent, ActiveUpgrade active, Vector2 topLeftPos, Vector2 size)
+    {
+        Color accent = SkillVisualHelper.GetAccentColor(active.data.id);
+
+        GameObject cardObj = new GameObject($"PauseSkill_{active.data.id}");
+        cardObj.transform.SetParent(parent, false);
+
+        RectTransform cardRt = cardObj.AddComponent<RectTransform>();
+        cardRt.anchorMin = new Vector2(0f, 1f);
+        cardRt.anchorMax = new Vector2(0f, 1f);
+        cardRt.pivot = new Vector2(0f, 1f);
+        cardRt.anchoredPosition = topLeftPos;
+        cardRt.sizeDelta = size;
+
+        Image borderImg = cardObj.AddComponent<Image>();
+        borderImg.color = new Color(accent.r, accent.g, accent.b, 0.55f);
+        borderImg.raycastTarget = false;
+
+        GameObject innerObj = new GameObject("InnerBg");
+        innerObj.transform.SetParent(cardObj.transform, false);
+        RectTransform innerRt = innerObj.AddComponent<RectTransform>();
+        innerRt.anchorMin = Vector2.zero;
+        innerRt.anchorMax = Vector2.one;
+        innerRt.offsetMin = new Vector2(2f, 2f);
+        innerRt.offsetMax = new Vector2(-2f, -2f);
+        Image innerImg = innerObj.AddComponent<Image>();
+        innerImg.color = new Color(0.08f, 0.10f, 0.17f, 0.96f);
+        innerImg.raycastTarget = false;
+
+        // Sol İkon / Rozet Kutusu (50x50)
+        GameObject iconBox = new GameObject("BadgeBox");
+        iconBox.transform.SetParent(innerObj.transform, false);
+        RectTransform iconBoxRt = iconBox.AddComponent<RectTransform>();
+        iconBoxRt.anchorMin = new Vector2(0f, 0.5f);
+        iconBoxRt.anchorMax = new Vector2(0f, 0.5f);
+        iconBoxRt.pivot = new Vector2(0f, 0.5f);
+        iconBoxRt.anchoredPosition = new Vector2(12f, 0f);
+        iconBoxRt.sizeDelta = new Vector2(50f, 50f);
+
+        Image iconBoxBg = iconBox.AddComponent<Image>();
+        iconBoxBg.color = Color.Lerp(new Color(0.10f, 0.12f, 0.20f, 1f), accent, 0.28f);
+        iconBoxBg.raycastTarget = false;
+
+        if (active.data.icon != null)
+        {
+            GameObject spObj = new GameObject("Sprite");
+            spObj.transform.SetParent(iconBox.transform, false);
+            RectTransform spRt = spObj.AddComponent<RectTransform>();
+            spRt.anchorMin = Vector2.zero;
+            spRt.anchorMax = Vector2.one;
+            spRt.offsetMin = new Vector2(4f, 4f);
+            spRt.offsetMax = new Vector2(-4f, -4f);
+            Image spImg = spObj.AddComponent<Image>();
+            spImg.sprite = active.data.icon;
+            spImg.preserveAspect = true;
+            spImg.raycastTarget = false;
+        }
+        else
+        {
+            GameObject codeObj = new GameObject("Code");
+            codeObj.transform.SetParent(iconBox.transform, false);
+            RectTransform codeRt = codeObj.AddComponent<RectTransform>();
+            codeRt.anchorMin = Vector2.zero;
+            codeRt.anchorMax = Vector2.one;
+            codeRt.offsetMin = Vector2.zero;
+            codeRt.offsetMax = Vector2.zero;
+            TextMeshProUGUI codeTmp = codeObj.AddComponent<TextMeshProUGUI>();
+            codeTmp.alignment = TextAlignmentOptions.Center;
+            codeTmp.fontSize = 15f;
+            codeTmp.fontStyle = FontStyles.Bold;
+            codeTmp.color = Color.white;
+            codeTmp.text = SkillVisualHelper.GetShortBadgeCode(active.data.id);
+            codeTmp.raycastTarget = false;
+            if (TMP_Settings.defaultFontAsset != null) codeTmp.font = TMP_Settings.defaultFontAsset;
+        }
+
+        // Başlık: Yetenek Adı + Seviye
+        bool isMax = active.currentLevel >= active.data.maxLevel;
+        string lvlTag = isMax ? "MAX" : $"Lv.{active.currentLevel}/{active.data.maxLevel}";
+        string hexAccent = ColorUtility.ToHtmlStringRGB(accent);
+        string hexLvl = isMax ? "FFD840" : "CFE8FF";
+
+        GameObject textObj = new GameObject("SkillDetails");
+        textObj.transform.SetParent(innerObj.transform, false);
+        RectTransform textRt = textObj.AddComponent<RectTransform>();
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = new Vector2(74f, 8f);
+        textRt.offsetMax = new Vector2(-10f, -8f);
+
+        TextMeshProUGUI detailsTmp = textObj.AddComponent<TextMeshProUGUI>();
+        detailsTmp.alignment = TextAlignmentOptions.TopLeft;
+        detailsTmp.fontSize = 13.5f;
+        detailsTmp.enableWordWrapping = true;
+        detailsTmp.overflowMode = TextOverflowModes.Ellipsis;
+        detailsTmp.color = new Color(0.86f, 0.91f, 0.98f, 0.96f);
+        detailsTmp.raycastTarget = false;
+        if (TMP_Settings.defaultFontAsset != null) detailsTmp.font = TMP_Settings.defaultFontAsset;
+
+        string statSummary = SkillVisualHelper.GetCurrentStatsSummary(active.data, active.currentLevel);
+        string baseDesc = string.IsNullOrWhiteSpace(active.data.description) ? "" : active.data.description.Trim();
+        string bodyText = !string.IsNullOrEmpty(statSummary)
+            ? (string.IsNullOrEmpty(baseDesc) ? statSummary : $"{baseDesc}\n<color=#9BE7FF>{statSummary}</color>")
+            : baseDesc;
+
+        detailsTmp.text = $"<b><size=16><color=#{hexAccent}>{active.data.upgradeName}</color></size></b>  <color=#{hexLvl}><b>[{lvlTag}]</b></color>\n{bodyText}";
+    }
+
     private void OnResumeClicked()
     {
-        SetPaused(false);
+        // Mouse tıklaması yalnızca klavye oyuncusu durdurduysa geçerli olsun
+        if (activePauseDevice != null && !(activePauseDevice is Keyboard)) return;
+        StartResumeCountdown();
     }
 
     private void OnRestartClicked()
     {
+        if (isPaused && activePauseDevice != null && !(activePauseDevice is Keyboard) && !(activePauseDevice is Gamepad)) return;
         SetPaused(false);
         if (GameManager.Instance != null)
         {
@@ -338,6 +727,28 @@ public class ArenaHudController : MonoBehaviour
         BuildDangerEdgeFrame(canvasObj.transform);
         BuildTopTrackBar(canvasObj.transform);
         BuildPauseOverlay(canvasObj.transform);
+        BuildResumeCountdownOverlay(canvasObj.transform);
+    }
+
+    private void BuildResumeCountdownOverlay(Transform canvasTransform)
+    {
+        countdownRoot = new GameObject("ResumeCountdownOverlay");
+        countdownRoot.transform.SetParent(canvasTransform, false);
+
+        RectTransform rootRt = countdownRoot.AddComponent<RectTransform>();
+        rootRt.anchorMin = Vector2.zero;
+        rootRt.anchorMax = Vector2.one;
+        rootRt.offsetMin = Vector2.zero;
+        rootRt.offsetMax = Vector2.zero;
+
+        Image dimImg = countdownRoot.AddComponent<Image>();
+        dimImg.color = new Color(0.02f, 0.03f, 0.07f, 0.42f);
+        dimImg.raycastTarget = false;
+
+        countdownNumberText = CreatePauseLabel(countdownRoot.transform, "CountdownNumber", "3", 128f, FontStyles.Bold,
+            Vector2.zero, new Vector2(320f, 180f), new Color(0.42f, 0.94f, 1f, 1f));
+
+        countdownRoot.SetActive(false);
     }
 
     private void BuildDangerEdgeFrame(Transform canvasTransform)
@@ -467,27 +878,46 @@ public class ArenaHudController : MonoBehaviour
         RectTransform cardRt = cardObj.AddComponent<RectTransform>();
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-        cardRt.sizeDelta = new Vector2(520f, 300f);
+        cardRt.sizeDelta = new Vector2(860f, 640f);
 
         Image cardBg = cardObj.AddComponent<Image>();
-        cardBg.color = new Color(0.09f, 0.11f, 0.18f, 0.95f);
+        cardBg.color = new Color(0.07f, 0.09f, 0.15f, 0.96f);
 
-        CreatePauseLabel(cardObj.transform, "Title", "OYUN DURAKLATILDI", 34f, FontStyles.Bold,
-            new Vector2(0f, 82f), new Vector2(460f, 54f), new Color(0.4f, 0.95f, 1f, 1f));
+        CreatePauseLabel(cardObj.transform, "Title", "OYUN DURAKLATILDI", 32f, FontStyles.Bold,
+            new Vector2(0f, 276f), new Vector2(780f, 44f), new Color(0.4f, 0.95f, 1f, 1f));
 
-        CreatePauseLabel(cardObj.transform, "Hint", "Klavye: [ESC / P] Devam  •  [R] Yeniden Başlat\nGamepad: [START] Devam  •  [SELECT] Yeniden Başlat",
-            17f, FontStyles.Normal, new Vector2(0f, 22f), new Vector2(480f, 56f), new Color(0.8f, 0.86f, 0.95f, 0.9f));
+        pausePlayerHeaderText = CreatePauseLabel(cardObj.transform, "PlayerSkillsHeader", "OYUNCU 1  —  AKTİF YETENEKLER (0 / 6)",
+            20f, FontStyles.Bold, new Vector2(0f, 232f), new Vector2(780f, 34f), new Color(0.24f, 0.94f, 0.56f, 1f));
 
-        CreatePauseButton(cardObj.transform, "ResumeBtn", "DEVAM ET", new Vector2(-115f, -72f),
-            new Color(0.15f, 0.65f, 0.5f, 1f), OnResumeClicked);
+        // Yetenek Kartları Konteyneri (800 x 380)
+        GameObject skillsArea = new GameObject("PauseSkillsContainer");
+        skillsArea.transform.SetParent(cardObj.transform, false);
+        RectTransform skillsRt = skillsArea.AddComponent<RectTransform>();
+        skillsRt.anchorMin = new Vector2(0.5f, 0.5f);
+        skillsRt.anchorMax = new Vector2(0.5f, 0.5f);
+        skillsRt.anchoredPosition = new Vector2(0f, 18f);
+        skillsRt.sizeDelta = new Vector2(796f, 376f);
+        pauseSkillsContainer = skillsArea.transform;
 
-        CreatePauseButton(cardObj.transform, "RestartBtn", "YENİDEN BAŞLAT", new Vector2(115f, -72f),
-            new Color(0.7f, 0.22f, 0.28f, 1f), OnRestartClicked);
+        pauseEmptySkillsText = CreatePauseLabel(cardObj.transform, "EmptySkillsHint",
+            "Henüz bir yetenek kazanılmadı.\nSeviye atladıkça kazandığın yetenekler ve detaylı açıklamaları burada görünecek.",
+            18f, FontStyles.Italic, new Vector2(0f, 18f), new Vector2(680f, 90f), new Color(0.65f, 0.72f, 0.84f, 0.85f));
 
+        CreatePauseLabel(cardObj.transform, "Hint",
+            "Seçim: [A/D veya Sol/Sağ]  •  Onay: [ENTER / SPACE / Gamepad A]  •  Hızlı Devam: [ESC / START]",
+            15f, FontStyles.Normal, new Vector2(0f, -206f), new Vector2(820f, 32f), new Color(0.78f, 0.84f, 0.94f, 0.88f));
+
+        CreatePauseButton(cardObj.transform, 0, "ResumeBtn", "DEVAM ET", new Vector2(-120f, -264f),
+            pauseButtonBaseColors[0], OnResumeClicked);
+
+        CreatePauseButton(cardObj.transform, 1, "RestartBtn", "YENİDEN BAŞLAT", new Vector2(120f, -264f),
+            pauseButtonBaseColors[1], OnRestartClicked);
+
+        UpdatePauseButtonVisuals();
         pauseRoot.SetActive(false);
     }
 
-    private void CreatePauseLabel(Transform parent, string name, string text, float fontSize, FontStyles style,
+    private TextMeshProUGUI CreatePauseLabel(Transform parent, string name, string text, float fontSize, FontStyles style,
         Vector2 anchoredPos, Vector2 size, Color color)
     {
         GameObject go = new GameObject(name);
@@ -510,9 +940,10 @@ public class ArenaHudController : MonoBehaviour
         {
             tmp.font = TMP_Settings.defaultFontAsset;
         }
+        return tmp;
     }
 
-    private void CreatePauseButton(Transform parent, string name, string label, Vector2 anchoredPos,
+    private void CreatePauseButton(Transform parent, int buttonIdx, string name, string label, Vector2 anchoredPos,
         Color bgColor, UnityEngine.Events.UnityAction onClick)
     {
         GameObject btnObj = new GameObject(name);
@@ -522,16 +953,35 @@ public class ArenaHudController : MonoBehaviour
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = new Vector2(205f, 52f);
+        rt.sizeDelta = new Vector2(214f, 54f);
 
-        Image img = btnObj.AddComponent<Image>();
-        img.color = bgColor;
+        Image borderImg = btnObj.AddComponent<Image>();
+        borderImg.color = Color.white;
+
+        GameObject fillObj = new GameObject("Fill");
+        fillObj.transform.SetParent(btnObj.transform, false);
+        RectTransform fillRt = fillObj.AddComponent<RectTransform>();
+        fillRt.anchorMin = Vector2.zero;
+        fillRt.anchorMax = Vector2.one;
+        fillRt.offsetMin = new Vector2(3f, 3f);
+        fillRt.offsetMax = new Vector2(-3f, -3f);
+
+        Image fillImg = fillObj.AddComponent<Image>();
+        fillImg.color = bgColor;
 
         Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = img;
+        btn.targetGraphic = fillImg;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };
         btn.onClick.AddListener(onClick);
 
-        CreatePauseLabel(btnObj.transform, "BtnText", label, 19f, FontStyles.Bold,
-            Vector2.zero, new Vector2(195f, 46f), Color.white);
+        CreatePauseLabel(fillObj.transform, "BtnText", label, 19f, FontStyles.Bold,
+            Vector2.zero, new Vector2(198f, 46f), Color.white);
+
+        if (buttonIdx >= 0 && buttonIdx < 2)
+        {
+            pauseButtonBorders[buttonIdx] = borderImg;
+            pauseButtonFills[buttonIdx] = fillImg;
+            pauseButtonRects[buttonIdx] = rt;
+        }
     }
 }

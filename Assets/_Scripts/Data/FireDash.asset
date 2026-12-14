@@ -20,23 +20,37 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 000cb6ef5b3f95f409179e9151375782, type: 2}
   levels:
   - primaryValue: 6
-    secondaryValue: 2.2
+    secondaryValue: 2
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 0.75
+    sizeMultiplier: 0.7
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 10
+  - primaryValue: 9
+    secondaryValue: 2.4
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 0.9
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 13
     secondaryValue: 2.8
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.05
+    sizeMultiplier: 1.1
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 16
-    secondaryValue: 3.5
+  - primaryValue: 17
+    secondaryValue: 3.3
     extraCount: 0
     dashInterval: 1
-    sizeMultiplier: 1.4
+    sizeMultiplier: 1.3
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 22
+    secondaryValue: 3.8
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 1.5
     speedMultiplier: 0
     knockbackForce: 0

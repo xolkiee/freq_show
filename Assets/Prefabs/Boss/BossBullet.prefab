@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 984371197323110703}
   m_Layer: 7
   m_Name: BossBullet
-  m_TagString: Untagged
+  m_TagString: EnemyBullet
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -30,7 +30,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 4.379535, y: 2.651897, z: 0}
-  m_LocalScale: {x: 0.7, y: 0.7, z: 1}
+  m_LocalScale: {x: 0.85, y: 0.85, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -99,9 +99,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0d0226f7c31ce6942b416bfe11c2b54d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  speed: 8
-  lifeTime: 3
-  damageAmount: 10
+  speed: 6
+  lifeTime: 4.8
+  damageAmount: 18
 --- !u!61 &4656268153616965391
 BoxCollider2D:
   m_ObjectHideFlags: 0

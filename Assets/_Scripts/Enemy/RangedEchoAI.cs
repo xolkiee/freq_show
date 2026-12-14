@@ -33,7 +33,12 @@ public class RangedEchoAI : EnemyAI
     public bool syncShotWithBeat = true;
     public float maxBeatWaitWindow = 0.32f;
 
+    [Header("Temas Hasarı")]
+    public int contactDamage = 12;
+    public float contactDamageInterval = 0.75f;
+
     private float nextAttackTime;
+    private float nextContactDamageTime;
     private bool isChargingAttack = false;
     private bool beatReceived = false;
 
@@ -183,11 +188,38 @@ public class RangedEchoAI : EnemyAI
 
     private void SpawnAndFire(Vector3 spawnPos, Vector2 direction, float angle)
     {
-        GameObject bulletObj = Instantiate(rangedBulletPrefab, spawnPos, Quaternion.Euler(0f, 0f, angle));
+        GameObject bulletObj = null;
+        if (EnemyBulletPool.Instance != null)
+        {
+            bulletObj = EnemyBulletPool.Instance.GetBullet(rangedBulletPrefab);
+        }
+
+        if (bulletObj != null)
+        {
+            bulletObj.transform.position = spawnPos;
+            bulletObj.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            bulletObj.SetActive(true);
+        }
+        else
+        {
+            bulletObj = Instantiate(rangedBulletPrefab, spawnPos, Quaternion.Euler(0f, 0f, angle));
+        }
 
         if (bulletObj.TryGetComponent<EnemyBullet>(out EnemyBullet bullet))
         {
             bullet.Fire(direction);
+        }
+    }
+
+    private void OnCollisionStay2D(Collision2D collision)
+    {
+        if (collision.gameObject.CompareTag("Player") && Time.time >= nextContactDamageTime)
+        {
+            if (collision.gameObject.TryGetComponent<PlayerHealth>(out PlayerHealth ph))
+            {
+                ph.TakeDamage(contactDamage);
+                nextContactDamageTime = Time.time + contactDamageInterval;
+            }
         }
     }
 }

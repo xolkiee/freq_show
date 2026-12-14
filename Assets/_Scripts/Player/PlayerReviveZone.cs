@@ -7,7 +7,7 @@ public class PlayerReviveZone : MonoBehaviour
     public float reviveRadius = 1.6f;
 
     [Tooltip("Takım arkadaşı alanın içinde kesintisiz kaç saniye durursa oyuncu uyanır")]
-    public float reviveDuration = 5f;
+    public float reviveDuration = 3.5f;
 
     [Tooltip("Takım arkadaşı alandan çıktığında canlandırma barının azalma hız çarpanı (0.5 = 0.5x hız)")]
     [Range(0.05f, 2f)]

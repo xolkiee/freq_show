@@ -40,3 +40,17 @@ MonoBehaviour:
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
+  - primaryValue: 4
+    secondaryValue: 0
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 5
+    secondaryValue: 0
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0

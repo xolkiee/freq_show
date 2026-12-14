@@ -18,7 +18,21 @@ MonoBehaviour:
   id: 10
   mutuallyExclusiveWith: []
   levels:
-  - primaryValue: 20
+  - primaryValue: 15
+    secondaryValue: 0
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 18
+    secondaryValue: 0
+    extraCount: 0
+    dashInterval: 1
+    sizeMultiplier: 0
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 22
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1
@@ -32,7 +46,7 @@ MonoBehaviour:
     sizeMultiplier: 0
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 35
+  - primaryValue: 30
     secondaryValue: 0
     extraCount: 0
     dashInterval: 1

@@ -2,13 +2,14 @@ using UnityEngine;
 
 public class EnemyBullet : MonoBehaviour
 {
-    public float speed = 7f;
+    public float speed = 6.25f;
     public float lifeTime = 3f;
-    public int damageAmount = 10;
+    public int damageAmount = 15;
 
     private Rigidbody2D rb;
     private TrailRenderer trail;
     private float defaultSpeed;
+    private float defaultLifeTime;
     private int defaultDamage;
 
     void Awake()
@@ -16,29 +17,31 @@ public class EnemyBullet : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         trail = GetComponent<TrailRenderer>();
         defaultSpeed = speed;
+        defaultLifeTime = lifeTime;
         defaultDamage = damageAmount;
     }
 
     // Merminin kendi prefab ayarlarıyla ateşleme
     public void Fire(Vector2 direction)
     {
-        Fire(direction, defaultSpeed, defaultDamage);
+        Fire(direction, defaultSpeed, defaultDamage, defaultLifeTime);
     }
 
-    // Boss gibi dışarıdan özel hız/hasar vermek isteyenler için
-    public void Fire(Vector2 direction, float customSpeed, int customDamage)
+    // Boss gibi dışarıdan özel hız, hasar ve havada kalma süresi vermek isteyenler için
+    public void Fire(Vector2 direction, float customSpeed, int customDamage, float customLifeTime = -1f)
     {
         speed = customSpeed;
         damageAmount = customDamage;
+        float activeLifeTime = customLifeTime > 0f ? customLifeTime : defaultLifeTime;
 
         if (trail != null)
         {
             trail.Clear();
         }
 
-        CancelInvoke("Deactivate");
+        CancelInvoke(nameof(Deactivate));
         rb.velocity = direction * speed;
-        Invoke("Deactivate", lifeTime);
+        Invoke(nameof(Deactivate), activeLifeTime);
     }
 
     void Deactivate()
@@ -59,10 +62,11 @@ public class EnemyBullet : MonoBehaviour
 
         if (hitInfo.CompareTag("Player") || hitInfo.CompareTag("Environment"))
         {
-            CancelInvoke("Deactivate");
+            CancelInvoke(nameof(Deactivate));
             Deactivate();
         }
     }
+
     void OnDisable()
     {
         CancelInvoke();

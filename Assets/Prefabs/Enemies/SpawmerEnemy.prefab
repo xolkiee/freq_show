@@ -158,7 +158,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 1.12, y: 1.12}
   m_EdgeRadius: 0
 --- !u!114 &7069134622451964421
 MonoBehaviour:
@@ -172,23 +172,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9e428e2dba88a124a96bc2da8766386e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 4.5
+  moveSpeed: 3.7
   stoppingDistance: 10
   playerTarget: {fileID: 0}
-  jitterStrength: 1.8
-  jitterFrequency: 8
-  separationRadius: 0.8
-  separationForce: 2.5
+  jitterStrength: 1.4
+  jitterFrequency: 7.5
+  separationRadius: 0.75
+  separationForce: 2.2
   enemyLayer:
     serializedVersion: 2
     m_Bits: 0
-  contactDamage: 4
-  damageInterval: 0.6
-  enemyBulletPrefab: {fileID: 3103807282931333848, guid: be0d46dbb2097024587d550eca91e444, type: 3}
-  firePoint: {fileID: 0}
-  fireInterval: 3.5
-  minShootDistance: 2.5
-  maxShootDistance: 12
+  contactDamage: 10
+  damageInterval: 0.65
 --- !u!114 &5883820300512885961
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -201,7 +196,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be2aa247b154ee941b2405de1f3b3da4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 20
+  maxHealth: 23
+  enemyHitFlashColor: {r: 1, g: 0.92, b: 0.92, a: 1}
+  enemyHitFlashDuration: 0.065
   overallDropChance: 1
   minDropCount: 1
   maxDropCount: 1

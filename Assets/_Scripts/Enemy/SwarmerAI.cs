@@ -3,26 +3,18 @@ using UnityEngine;
 public class SwarmerAI : EnemyAI
 {
     [Header("Tereddüt Gölgesi (Swarmer) Ayarları")]
-    public float jitterStrength = 1.8f;
-    public float jitterFrequency = 8f;
+    public float jitterStrength = 1.15f;
+    public float jitterFrequency = 7f;
 
     [Header("Sürü Ayrışması")]
-    public float separationRadius = 0.8f;
-    public float separationForce = 2.5f;
+    public float separationRadius = 0.75f;
+    public float separationForce = 2.2f;
     public LayerMask enemyLayer;
 
-    [Header("Temas Hasarı")]
-    public int contactDamage = 1;
-    public float damageInterval = 0.6f;
+    [Header("Temas Hasarı (Mermi Atmaz - Yalnızca Yakın Temas Sürüsü)")]
+    public int contactDamage = 10;
+    public float damageInterval = 0.65f;
     private float nextDamageTime = 0f;
-
-    [Header("Seyrek Menzilli Saldırı")]
-    public GameObject enemyBulletPrefab;
-    public Transform firePoint;
-    public float fireInterval = 3.5f;      // Kaç saniyede bir ateş edeceği (yüksek tut = seyrek atış)
-    public float minShootDistance = 2.5f;  // Çok dibe girdiyse ateş etmeyi bırakıp temas hasarına odaklanır
-    public float maxShootDistance = 12f;   // Ekran dışındayken kör atış yapmasını engeller
-    private float nextFireTime;
 
     private float noiseSeed;
 
@@ -31,9 +23,6 @@ public class SwarmerAI : EnemyAI
         base.Start();
         stoppingDistance = 0f;
         noiseSeed = Random.Range(0f, 100f);
-
-        // Sürüdeki tüm düşmanlar aynı anda ateş etmesin diye ilk atışı rastgele dağıt
-        nextFireTime = Time.time + Random.Range(1f, fireInterval);
     }
 
     protected override void FixedUpdate()
@@ -51,7 +40,6 @@ public class SwarmerAI : EnemyAI
         }
 
         Vector2 toPlayer = (playerTarget.position - transform.position).normalized;
-        float distanceToPlayer = Vector2.Distance(transform.position, playerTarget.position);
 
         // 1. Titreme (analog karıncalanma)
         Vector2 perpendicular = new Vector2(-toPlayer.y, toPlayer.x);
@@ -61,35 +49,13 @@ public class SwarmerAI : EnemyAI
         // 2. Sürü ayrışması
         Vector2 separation = CalculateSeparation();
 
-        // 3. Durmadan oyuncuya koş
+        // 3. Yakın temas sürüsü olarak oyuncuya koş (mermi atmaz)
         Vector2 finalVelocity = (toPlayer * moveSpeed) + jitter + separation;
         rb.velocity = finalVelocity;
 
-        // Yüzünü oyuncuya dönük tut (hem koşarken hem nişan alırken)
         float aimAngle = Mathf.Atan2(toPlayer.y, toPlayer.x) * Mathf.Rad2Deg - 90f;
         rb.rotation = aimAngle;
-
-        // 4. Uygun mesafedeyse hareket hâlindeyken seyrek ateş et
-        if (enemyBulletPrefab != null && Time.time >= nextFireTime)
-        {
-            if (distanceToPlayer >= minShootDistance && distanceToPlayer <= maxShootDistance)
-            {
-                ShootAtPlayer(toPlayer, aimAngle);
-            }
-            nextFireTime = Time.time + fireInterval + Random.Range(-0.5f, 0.5f);
-        }
     }
-
-private void ShootAtPlayer(Vector2 direction, float aimAngle)
-{
-    Vector3 spawnPos = (firePoint != null) ? firePoint.position : transform.position;
-    GameObject bulletObj = Instantiate(enemyBulletPrefab, spawnPos, Quaternion.Euler(0f, 0f, aimAngle));
-
-    if (bulletObj.TryGetComponent<EnemyBullet>(out EnemyBullet bullet))
-    {
-        bullet.Fire(direction);
-    }
-}
 
     private Vector2 CalculateSeparation()
     {
@@ -131,7 +97,10 @@ private void ShootAtPlayer(Vector2 direction, float aimAngle)
     {
         if (Time.time >= nextDamageTime)
         {
-            player.SendMessage("TakeDamage", contactDamage, SendMessageOptions.DontRequireReceiver);
+            if (player.TryGetComponent<PlayerHealth>(out PlayerHealth ph))
+            {
+                ph.TakeDamage(contactDamage);
+            }
             nextDamageTime = Time.time + damageInterval;
         }
     }

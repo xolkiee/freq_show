@@ -19,14 +19,21 @@ MonoBehaviour:
   mutuallyExclusiveWith:
   - {fileID: 11400000, guid: 3236d2069a663444aa37dc688818a4e6, type: 2}
   levels:
-  - primaryValue: 14
+  - primaryValue: 12
     secondaryValue: 0
-    extraCount: 6
+    extraCount: 5
     dashInterval: 3
-    sizeMultiplier: 0.9
+    sizeMultiplier: 0.85
     speedMultiplier: 0
     knockbackForce: 0
-  - primaryValue: 20
+  - primaryValue: 16
+    secondaryValue: 0
+    extraCount: 7
+    dashInterval: 2
+    sizeMultiplier: 0.92
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 21
     secondaryValue: 0
     extraCount: 9
     dashInterval: 2
@@ -35,8 +42,15 @@ MonoBehaviour:
     knockbackForce: 0
   - primaryValue: 26
     secondaryValue: 0
-    extraCount: 12
-    dashInterval: 2
-    sizeMultiplier: 1.15
+    extraCount: 11
+    dashInterval: 1
+    sizeMultiplier: 1.08
+    speedMultiplier: 0
+    knockbackForce: 0
+  - primaryValue: 32
+    secondaryValue: 0
+    extraCount: 14
+    dashInterval: 1
+    sizeMultiplier: 1.18
     speedMultiplier: 0
     knockbackForce: 0

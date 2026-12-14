@@ -176,10 +176,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef963ed7c796a7346b39a66885f50570, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 6
-  dashSpeed: 15.5
-  dashDuration: 0.2
-  dashCooldown: 1
+  moveSpeed: 5.6
+  dashSpeed: 13.2
+  dashDuration: 0.19
+  dashCooldown: 1.05
   isDashing: 0
 --- !u!114 &7503130007859804189
 MonoBehaviour:
@@ -240,7 +240,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 0.55, y: 0.55}
   m_EdgeRadius: 0
 --- !u!114 &3466460478409461566
 MonoBehaviour:

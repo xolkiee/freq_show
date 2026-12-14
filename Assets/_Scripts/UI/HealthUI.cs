@@ -9,7 +9,7 @@ public class HealthUI : MonoBehaviour
     public int targetPlayerIndex = 0;
 
     [Header("Bar Boyut ve Renk Ayarları")]
-    public Vector2 barSize = new Vector2(265f, 32f);
+    public Vector2 barSize = new Vector2(280f, 30f);
     public Color p1HealthyColor = new Color(0.17f, 0.90f, 0.44f, 1f);    // Canlı Zümrüt Yeşili (P1)
     public Color p2HealthyColor = new Color(0.16f, 0.78f, 1.00f, 1f);    // Canlı Elektrik Mavisi (P2)
     public Color mediumHealthColor = new Color(1.00f, 0.65f, 0.14f, 1f); // Turuncu-Kehribar (%55 altı)
@@ -90,13 +90,15 @@ public class HealthUI : MonoBehaviour
 
         healthSlider.interactable = false;
 
-        sliderRect.anchorMin = new Vector2(0f, 1f);
-        sliderRect.anchorMax = new Vector2(0f, 1f);
-        sliderRect.pivot = new Vector2(0f, 1f);
+        bool isRightSide = targetPlayerIndex > 0;
+        float anchorX = isRightSide ? 1f : 0f;
+        sliderRect.anchorMin = new Vector2(anchorX, 1f);
+        sliderRect.anchorMax = new Vector2(anchorX, 1f);
+        sliderRect.pivot = new Vector2(anchorX, 1f);
         sliderRect.localScale = Vector3.one;
         sliderRect.sizeDelta = barSize;
-        float yOffset = -16f - (targetPlayerIndex * (barSize.y + 10f));
-        sliderRect.anchoredPosition = new Vector2(18f, yOffset);
+        float xOffset = isRightSide ? -18f : 18f;
+        sliderRect.anchoredPosition = new Vector2(xOffset, -16f);
 
         if (healthSlider.handleRect != null)
         {

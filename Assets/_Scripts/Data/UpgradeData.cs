@@ -48,6 +48,8 @@ public class UpgradeData : ScriptableObject
     [Header("Temel Bilgiler")]
     public string upgradeName;
     [TextArea] public string description;
+    [Tooltip("İsteğe bağlı özel yetenek ikonu. Boş bırakılırsa HUD'da yeteneğe özel renkli rozet gösterilir.")]
+    public Sprite icon;
 
     public UpgradeGroup group;
     public UpgradeID id;

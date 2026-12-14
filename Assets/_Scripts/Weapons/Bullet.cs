@@ -3,10 +3,14 @@ using UnityEngine;
 
 public class Bullet : MonoBehaviour
 {
-    public float baseSpeed = 20f;
-    public float lifeTime = 2f;
+    public float baseSpeed = 12.5f;
+    public float lifeTime = 2.2f;
     public GameObject magmaPoolPrefab;
     public float maxRicochetRange = 14f;
+
+    [Header("Temel Mermi Geri İtme (Hafif Knockback)")]
+    public float baseKnockbackForce = 2.6f;
+    public float baseKnockbackDuration = 0.08f;
 
     [HideInInspector] public bool destroyOnDeactivate = false;
 
@@ -44,7 +48,8 @@ public class Bullet : MonoBehaviour
         bool isShrapnel = false,
         int bulletDamage = 10,
         float sizeMultiplier = 1f,
-        float pierceDamageMultiplier = 1f)
+        float pierceDamageMultiplier = 1f,
+        float characterSpeedMultiplier = 1f)
     {
         if (rb == null) rb = GetComponent<Rigidbody2D>();
 
@@ -62,10 +67,11 @@ public class Bullet : MonoBehaviour
 
         hitEnemies.Clear();
 
-        float speedMult = (currentCannonData != null && currentCannonData.speedMultiplier > 0f)
+        float cannonSpeedMult = (currentCannonData != null && currentCannonData.speedMultiplier > 0f)
             ? currentCannonData.speedMultiplier
             : 1f;
-        currentSpeed = baseSpeed * speedMult;
+        float charSpeedMult = characterSpeedMultiplier > 0f ? characterSpeedMultiplier : 1f;
+        currentSpeed = baseSpeed * cannonSpeedMult * charSpeedMult;
 
         if (isShrapnel)
         {
@@ -119,13 +125,18 @@ public class Bullet : MonoBehaviour
                 TriggerLightningArc(hitInfo.transform, currentLightningData);
             }
 
-            if (currentCannonData != null && currentCannonData.knockbackForce > 0f)
+            EnemyAI enemyAI = hitInfo.GetComponent<EnemyAI>();
+            if (enemyAI != null && rb.velocity.sqrMagnitude > 0.01f)
             {
-                EnemyAI enemyAI = hitInfo.GetComponent<EnemyAI>();
-                if (enemyAI != null)
+                if (currentCannonData != null && currentCannonData.knockbackForce > 0f)
                 {
                     Vector2 knockbackVelocity = rb.velocity.normalized * currentCannonData.knockbackForce;
                     enemyAI.ApplyKnockback(knockbackVelocity, 0.2f);
+                }
+                else if (baseKnockbackForce > 0f)
+                {
+                    Vector2 lightKb = rb.velocity.normalized * baseKnockbackForce;
+                    enemyAI.ApplyKnockback(lightKb, baseKnockbackDuration);
                 }
             }
 

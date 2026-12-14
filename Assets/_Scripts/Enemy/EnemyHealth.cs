@@ -70,6 +70,13 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
+    public virtual void ApplyHealthMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f || Mathf.Approximately(multiplier, 1f)) return;
+        maxHealth = Mathf.Max(1, Mathf.RoundToInt(maxHealth * multiplier));
+        currentHealth = maxHealth;
+    }
+
     public virtual void TakeDamage(int damage)
     {
         if (isDead) return;

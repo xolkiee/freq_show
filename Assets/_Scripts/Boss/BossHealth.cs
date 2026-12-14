@@ -11,7 +11,7 @@ public class BossHealth : EnemyHealth
     [Tooltip("Açıkken 2 oyunculu Co-op modda Boss maksimum canı otomatik ölçeklenir")]
     public bool scaleWithPlayerCount = true;
     [Range(1.1f, 2.5f)]
-    public float twoPlayerHealthMultiplier = 1.70f;
+    public float twoPlayerHealthMultiplier = 1.65f;
 
     [Header("Boss Faz ve Görsel Geri Bildirim")]
     public string bossDisplayName = "ŞÜPHE SİLÜETİ";
@@ -29,6 +29,7 @@ public class BossHealth : EnemyHealth
 
     public event Action OnPhase2Started;
     public event Action<int, int> OnBossHealthChanged;
+    public event Action<int> OnBossDamaged;
 
     private bool isPhase2 = false;
     private bool barStyled = false;
@@ -90,6 +91,10 @@ public class BossHealth : EnemyHealth
         if (currentHealth <= 0)
         {
             Die();
+        }
+        else
+        {
+            OnBossDamaged?.Invoke(damage);
         }
     }
 

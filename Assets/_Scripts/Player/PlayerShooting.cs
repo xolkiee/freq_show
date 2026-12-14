@@ -7,8 +7,8 @@ public class PlayerShooting : MonoBehaviour
     [Header("Silah Ayarları")]
     public GameObject bulletPrefab;
     public Transform firePoint;
-    public int baseDamage = 10;
-    public float fireRate = 0.15f;
+    public int baseDamage = 12;
+    public float fireRate = 0.35f;
     public float multiShotSpreadAngle = 12f;
     private float nextFireTime;
 
@@ -24,6 +24,8 @@ public class PlayerShooting : MonoBehaviour
     [Header("Pasif Statlar")]
     public int extraDamage = 0;
     public float bulletSizeMultiplier = 1f;
+    [Tooltip("Karakterin mermi çıkış hızı çarpanı (Örn: Agile = 1.0, Heavy = 0.85)")]
+    public float bulletSpeedMultiplier = 1f;
 
     void Start()
     {
@@ -56,7 +58,8 @@ public class PlayerShooting : MonoBehaviour
 
         if (GameManager.Instance != null &&
             (GameManager.Instance.currentState == GameManager.GameState.LevelUp ||
-             GameManager.Instance.currentState == GameManager.GameState.GameOver))
+             GameManager.Instance.currentState == GameManager.GameState.GameOver ||
+             GameManager.Instance.currentState == GameManager.GameState.Victory))
         {
             return;
         }
@@ -72,7 +75,6 @@ public class PlayerShooting : MonoBehaviour
 
     void Shoot()
     {
-        // PiercingBullet verisini tam olarak çek (primaryValue = delme sayısı, secondaryValue = hasar çarpanı)
         UpgradeLevelData pierceData = upgradeManager.GetUpgradeLevelData(UpgradeID.PiercingBullet);
         int pierceCount = pierceData != null ? (int)pierceData.primaryValue : 0;
         float pierceDamageMult = (pierceData != null && pierceData.secondaryValue > 0f)
@@ -81,7 +83,6 @@ public class PlayerShooting : MonoBehaviour
 
         int ricochetCount = (int)upgradeManager.GetUpgradeValue(UpgradeID.RicochetBullet);
 
-        // MultiShot verisini tam olarak çek
         UpgradeLevelData multiShotData = upgradeManager.GetUpgradeLevelData(UpgradeID.MultiShot);
         int extraBullets = multiShotData != null ? (int)multiShotData.primaryValue : 0;
         float multiShotDamageMult = (multiShotData != null && multiShotData.secondaryValue > 0f)
@@ -120,7 +121,8 @@ public class PlayerShooting : MonoBehaviour
                 false,
                 finalDamage,
                 bulletSizeMultiplier,
-                pierceDamageMult
+                pierceDamageMult,
+                bulletSpeedMultiplier
             );
         }
     }

@@ -1829,9 +1829,9 @@ MonoBehaviour:
     spawnWeight: 30
     minGroupCount: 5
     maxGroupCount: 5
-    spawnCooldown: 3
-    beatsRequired: 4
-    maxActiveCount: 25
+    spawnCooldown: 2
+    beatsRequired: 7
+    maxActiveCount: 8
     triggerInitialized: 1
   - name: Ranged
     prefab: {fileID: 2172488294482382104, guid: 6c99c41402ee05045afd5f9b74281114, type: 3}
@@ -1841,7 +1841,7 @@ MonoBehaviour:
     maxGroupCount: 1
     spawnCooldown: 0
     beatsRequired: 1
-    maxActiveCount: 15
+    maxActiveCount: 5
     triggerInitialized: 1
   - name: Charger
     prefab: {fileID: 2172488294482382104, guid: 6a83a57cde3d52e4bbd51f1013b487ca, type: 3}
@@ -1849,19 +1849,32 @@ MonoBehaviour:
     spawnWeight: 20
     minGroupCount: 1
     maxGroupCount: 1
-    spawnCooldown: 5.5
-    beatsRequired: 4
-    maxActiveCount: 4
+    spawnCooldown: 8
+    beatsRequired: 14
+    maxActiveCount: 2
     triggerInitialized: 1
-  baseSpawnInterval: 2
-  minSpawnInterval: 0.3
+  startDefaultSpawnInterval: 2.8
+  midDefaultSpawnInterval: 2
+  endDefaultSpawnInterval: 1.5
+  baseSpawnInterval: 2.8
+  minSpawnInterval: 1.5
   spawnOffset: 2
   groupSpreadRadius: 1.5
   arenaWallMargin: 1.5
-  difficultyIncreaseTimer: 7
-  decreaseAmount: 0.15
+  scaleFftWithMusicProgression: 1
+  swarmerStartCooldown: 2
+  swarmerMidCooldown: 1.4
+  swarmerEndCooldown: 0.9
+  chargerStartCooldown: 8
+  chargerMidCooldown: 6
+  chargerEndCooldown: 4.5
+  startEnemyHealthMultiplier: 1
+  midEnemyHealthMultiplier: 1.2
+  endEnemyHealthMultiplier: 1.35
   affectTimerBySubBass: 0
   fftMultiplier: 1
+  maxTempoDensityBonus: 0.12
+  tempoSampleWindow: 4
   subBassTriggerThreshold: 22
   sustainedSubBassPulseInterval: 0.5
   bassBeatDebounce: 0.22

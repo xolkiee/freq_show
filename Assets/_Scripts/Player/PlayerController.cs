@@ -6,13 +6,13 @@ using UnityEngine.InputSystem;
 public class PlayerController : MonoBehaviour
 {
     [Header("Hareket Ayarları")]
-    public float moveSpeed = 6f;
+    public float moveSpeed = 4.2f;
     private Vector2 moveInput;
 
     [Header("Dodge (Dash) Ayarları")]
-    public float dashSpeed = 15.5f;
+    public float dashSpeed = 10.5f;
     public float dashDuration = 0.2f;
-    public float dashCooldown = 1f;
+    public float dashCooldown = 1.4f;
     public bool showDashCooldownArc = true;
     [HideInInspector] public bool isDashing;
     private float dashTimer;

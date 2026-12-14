@@ -22,6 +22,10 @@ public class PlayerHealth : MonoBehaviour
     [Tooltip("Yerde baygın beklerken cesedin görüneceği soluk renk")]
     public Color downedTintColor = new Color(0.55f, 0.55f, 0.65f, 0.65f);
 
+    [Header("Hasar Sonrası Ölümsüzlük (i-frames)")]
+    [Tooltip("Hasar aldıktan sonra tekrar hasar alınmayan dokunulmazlık süresi (0.6 - 1.0 sn)")]
+    public float damageInvulnerabilityDuration = 0.75f;
+
     [Header("Düşük Can Görsel Uyarısı")]
     [Range(0.1f, 0.5f)]
     public float lowHealthWarningRatio = 0.30f;
@@ -35,6 +39,7 @@ public class PlayerHealth : MonoBehaviour
     [HideInInspector] public bool isPermanentlyDead = false;
 
     private bool isInvulnerable = false;
+    private Coroutine invulnerabilityCoroutine;
     private int downCount = 0;
 
     private PlayerController playerController;
@@ -144,6 +149,47 @@ public class PlayerHealth : MonoBehaviour
             currentHealth = 0;
             HandleZeroHealth();
         }
+        else if (damageInvulnerabilityDuration > 0f)
+        {
+            if (invulnerabilityCoroutine != null)
+            {
+                StopCoroutine(invulnerabilityCoroutine);
+            }
+            invulnerabilityCoroutine = StartCoroutine(DamageInvulnerabilityRoutine(damageInvulnerabilityDuration));
+        }
+    }
+
+    private IEnumerator DamageInvulnerabilityRoutine(float duration)
+    {
+        isInvulnerable = true;
+        float elapsed = 0f;
+        bool blinkToggle = false;
+        const float blinkStep = 0.08f;
+
+        while (elapsed < duration && !isDead)
+        {
+            blinkToggle = !blinkToggle;
+            foreach (var entry in bodySpritesForWarning)
+            {
+                if (entry.renderer != null)
+                {
+                    Color c = entry.originalColor;
+                    entry.renderer.color = blinkToggle
+                        ? new Color(1f, 1f, 1f, 0.35f)
+                        : c;
+                }
+            }
+
+            yield return new WaitForSeconds(blinkStep);
+            elapsed += blinkStep;
+        }
+
+        if (!isDead)
+        {
+            RestoreWarningSpriteColors();
+        }
+        isInvulnerable = false;
+        invulnerabilityCoroutine = null;
     }
 
     public bool CanHeal()

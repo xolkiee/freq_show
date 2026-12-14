@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 [System.Serializable]
 public class ActiveUpgrade
@@ -42,6 +43,7 @@ public class PlayerUpgradeManager : MonoBehaviour
             {
                 existing.currentLevel++;
                 ApplyPassiveStatBuff(newUpgrade, existing.currentLevel);
+                NotifyUpgradesChanged();
                 Debug.Log($"{newUpgrade.upgradeName} Seviye Atladı! (Lv. {existing.currentLevel})");
             }
             return;
@@ -53,7 +55,15 @@ public class PlayerUpgradeManager : MonoBehaviour
         ActiveUpgrade added = new ActiveUpgrade { data = newUpgrade, currentLevel = 1 };
         activeUpgrades.Add(added);
         ApplyPassiveStatBuff(newUpgrade, 1);
+        NotifyUpgradesChanged();
         Debug.Log($"Yeni Yetenek Alındı: {newUpgrade.upgradeName} ({activeUpgrades.Count}/{maxSkillSlots} Slot)");
+    }
+
+    private void NotifyUpgradesChanged()
+    {
+        PlayerInput pi = GetComponent<PlayerInput>();
+        int idx = pi != null ? pi.playerIndex : 0;
+        GameEvents.TriggerPlayerUpgradesChanged(idx);
     }
 
     public bool CanSelectUpgrade(UpgradeData candidate)

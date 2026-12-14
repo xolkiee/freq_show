@@ -14,11 +14,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: moveSpeed
-      value: 7
+      value: 5.3
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: dashCooldown
-      value: 0.8
+      value: 1.05
       objectReference: {fileID: 0}
     - target: {fileID: 5140913230528560775, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: dashKnifePrefab
@@ -230,11 +230,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: fireRate
-      value: 0.14
+      value: 0.28
       objectReference: {fileID: 0}
     - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: baseDamage
-      value: 10
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 7503130007859804189, guid: 67575f88c2eec134f89dec57f9c3bade, type: 3}
       propertyPath: multiShotSpreadAngle

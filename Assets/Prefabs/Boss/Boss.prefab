@@ -172,7 +172,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 14c0f1ab962a8ab4fbbcb0c2aa2c40cc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 1450
+  maxHealth: 1425
   overallDropChance: 1
   minDropCount: 1
   maxDropCount: 1
@@ -197,26 +197,28 @@ MonoBehaviour:
   moveSpeed: 10
   stoppingDistance: 3
   playerTarget: {fileID: 0}
-  chaseSpeed: 5
-  stopDistance: 2.2
+  chaseSpeed: 3.2
+  stopDistance: 6.5
   targetSwitchMargin: 0.75
-  dodgeDetectRadius: 10
-  dodgeDangerRadius: 2
-  dodgeSpeed: 4
-  dodgeDuration: 0.22
-  dodgeCooldown: 1.15
+  dodgeDetectRadius: 8
+  dodgeDangerRadius: 1.85
+  dodgeSpeed: 8.5
+  dodgeDuration: 0.21
+  dodgeCooldown: 0.95
   bossBulletPrefab: {fileID: 3103807282931333848, guid: 29e37101d70f63043a32e2d7f66c14ec, type: 3}
-  fireInterval: 0.65
-  bulletSpeed: 13
-  bulletDamage: 15
-  predictionWeight: 1
-  maxPredictionTime: 1.1
+  fireInterval: 0.68
+  bulletSpeed: 7.4
+  bulletLifeTime: 4.8
+  bulletDamage: 20
+  predictionWeight: 0.78
+  maxPredictionTime: 0.9
   enableFftRadialBurst: 1
-  kicksPerRadialBurst: 8
-  radialBurstBulletCount: 10
-  radialBulletSpeed: 8.5
-  radialBulletDamage: 12
-  radialBurstMinCooldown: 3.2
+  kicksPerRadialBurst: 5
+  radialBurstBulletCount: 14
+  radialBulletSpeed: 5.4
+  radialBulletLifeTime: 5.2
+  radialBulletDamage: 14
+  radialBurstMinCooldown: 2.6
   maxSubBassSpeedBonus: 0.15
-  contactDamage: 10
+  contactDamage: 16
   contactDamageInterval: 0.8

@@ -243,7 +243,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 1.12, y: 1.12}
   m_EdgeRadius: 0
 --- !u!114 &-2615872290741551087
 MonoBehaviour:
@@ -257,7 +257,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 407deea7156fa0f4ba133ba8686b2cdd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 3
+  moveSpeed: 2.5
   stoppingDistance: 10
   playerTarget: {fileID: 0}
   preferredDistance: 7
@@ -269,12 +269,14 @@ MonoBehaviour:
   ringEndScale: 0.15
   rangedBulletPrefab: {fileID: 3103807282931333848, guid: dc9a7836886a98845b05cd2dbe8c028a, type: 3}
   firePoint: {fileID: 0}
-  attackCooldown: 1.5
+  attackCooldown: 1.9
   maxAttackRange: 13
   bulletCount: 1
   spreadAngle: 15
   syncShotWithBeat: 1
   maxBeatWaitWindow: 0.32
+  contactDamage: 12
+  contactDamageInterval: 0.75
 --- !u!114 &5883820300512885961
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -287,7 +289,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be2aa247b154ee941b2405de1f3b3da4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 40
+  maxHealth: 45
   overallDropChance: 0.804
   minDropCount: 1
   maxDropCount: 1
