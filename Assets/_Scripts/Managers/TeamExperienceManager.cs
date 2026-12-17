@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -13,6 +14,7 @@ public class TeamExperienceManager : MonoBehaviour
         public int level = 1;
         public int currentExp = 0;
         public int expToNext = 55;
+        public int stackedLevels = 0;
         public bool hasJoined = false;
         public bool isDowned = false;
         public bool isPermanentlyDead = false;
@@ -29,6 +31,19 @@ public class TeamExperienceManager : MonoBehaviour
     [Tooltip("2 oyunculu Co-op modda gereken XP çarpanı (1.75 = +%75 daha yüksek eşik)")]
     [Range(1.2f, 2.5f)]
     public float twoPlayerExpMultiplier = 1.75f;
+
+    [Header("Anlık Seviye Atlama Patlaması & Birikmiş Seviye Akışı")]
+    [Tooltip("Seviye atlandığı anda yenilenen maksimum can yüzdesi (0.10 = %10 Can)")]
+    [Range(0f, 0.5f)] public float levelUpHealRatio = 0.10f;
+    [Tooltip("Seviye patlamasının etki yarıçapı (metre)")]
+    public float levelUpBlastRadius = 4.2f;
+    [Tooltip("Seviye patlamasının oyuncu mermi hasarına göre çarpanı (2.0 = 2 katı hasar)")]
+    public float levelUpBlastDamageMultiplier = 2.0f;
+    [Tooltip("Seviye patlamasının düşmanları uzağa itme kuvveti")]
+    public float levelUpBlastKnockbackForce = 13.5f;
+    public float levelUpBlastKnockbackDuration = 0.24f;
+    [Tooltip("Arena müziğinin bitimine kaç saniye kala biriken tüm seviye seçim ekranlarının açılacağı")]
+    public float flushLevelUpsRemainingSeconds = 15f;
 
     [Header("Ayrılmış P1 & P2 EXP Barları")]
     public Slider teamExpBar; // P1 ana EXP barı (P2 barı otomatik sağ üstte klonlanır)
@@ -49,6 +64,10 @@ public class TeamExperienceManager : MonoBehaviour
 
     private const int HudSkillSlotCount = 6;
     private readonly SkillSlotView[,] skillSlotViews = new SkillSlotView[2, HudSkillSlotCount];
+    private readonly Image[] stackedBadgeBgImages = new Image[2];
+    private readonly TextMeshProUGUI[] stackedBadgeTexts = new TextMeshProUGUI[2];
+    private readonly RectTransform[] stackedBadgeRects = new RectTransform[2];
+    private readonly float[] stackedBadgePulseTimers = new float[2];
     private CanvasGroup p2SkillRowCanvasGroup;
 
     private readonly PlayerExpState[] playerStates = new PlayerExpState[2]
@@ -106,6 +125,8 @@ public class TeamExperienceManager : MonoBehaviour
         UpdateAllExpBars();
         RefreshPlayerSkillSlots(0);
         RefreshPlayerSkillSlots(1);
+        RefreshStackedLevelBadge(0);
+        RefreshStackedLevelBadge(1);
     }
 
     void Update()
@@ -116,11 +137,20 @@ public class TeamExperienceManager : MonoBehaviour
             playerStates[1].hasJoined = true;
             SetP2BarVisible(true);
             UpdateAllExpBars();
+            RefreshStackedLevelBadge(1);
         }
 
         if (!coopScalingApplied && joinedCount > 1)
         {
             ApplyCoopScalingOnce();
+        }
+
+        UpdateStackedBadgePulses();
+
+        // Arena şarkısının son 15 saniyesine girildiğinde (veya Boss aşamasına geçildiyse) biriken levelları aç
+        if (ShouldFlushStackedLevelsNow() && HasAnyAlivePlayerWithStackedLevels())
+        {
+            FlushAlivePlayersStackedLevels();
         }
     }
 
@@ -150,6 +180,12 @@ public class TeamExperienceManager : MonoBehaviour
             playerStates[playerIndex].isDowned = false;
             playerStates[playerIndex].isPermanentlyDead = false;
             UpdateAllExpBars();
+            RefreshStackedLevelBadge(playerIndex);
+
+            if (ShouldFlushStackedLevelsNow() && playerStates[playerIndex].stackedLevels > 0)
+            {
+                FlushAlivePlayersStackedLevels();
+            }
         }
     }
 
@@ -183,6 +219,12 @@ public class TeamExperienceManager : MonoBehaviour
     {
         if (playerIndex < 0 || playerIndex >= 2) return 1;
         return playerStates[playerIndex].level;
+    }
+
+    public int GetStackedLevels(int playerIndex)
+    {
+        if (playerIndex < 0 || playerIndex >= 2) return 0;
+        return Mathf.Max(0, playerStates[playerIndex].stackedLevels);
     }
 
     public string GetHudLevelSummary()
@@ -239,20 +281,153 @@ public class TeamExperienceManager : MonoBehaviour
                 playerStates[idx].expToNext = Mathf.RoundToInt(playerStates[idx].expToNext * levelGrowthMultiplier) + scaledFlatIncrement;
                 levelsGained[idx]++;
             }
+
+            if (levelsGained[idx] > 0)
+            {
+                playerStates[idx].stackedLevels += levelsGained[idx];
+                stackedBadgePulseTimers[idx] = 1f;
+                ApplyInstantLevelUpReward(pi, ph, levelsGained[idx]);
+                RefreshStackedLevelBadge(idx);
+            }
         }
 
         currentLevel = Mathf.Max(playerStates[0].level, playerStates[1].level);
         UpdateAllExpBars();
 
-        int maxSteps = Mathf.Max(levelsGained[0], levelsGained[1]);
-        if (maxSteps > 0 && LevelUpManager.Instance != null)
+        // Arena şarkısının son 15 saniyesindeysek veya şarkı zaten bittiyse (Boss aşaması) bekletmeden hemen aç;
+        // aksi halde oyun akışını hiç kesmeden yetenek slotlarının altında biriktir!
+        if (ShouldFlushStackedLevelsNow() && HasAnyAlivePlayerWithStackedLevels())
         {
-            for (int step = 0; step < maxSteps; step++)
+            FlushAlivePlayersStackedLevels();
+        }
+    }
+
+    private void ApplyInstantLevelUpReward(PlayerInput pi, PlayerHealth ph, int levelsGainedCount)
+    {
+        if (pi == null || levelsGainedCount <= 0) return;
+
+        // 1. %10 Maksimum Can Yenilemesi (kazanılan her seviye için)
+        if (ph != null && !ph.isDead && levelUpHealRatio > 0f)
+        {
+            int healPerLevel = Mathf.Max(1, Mathf.RoundToInt(ph.maxHealth * levelUpHealRatio));
+            ph.Heal(healPerLevel * levelsGainedCount);
+        }
+
+        // 2. Oyuncu hasarının 2 katı hasar veren ve yakındaki düşmanları uzağa iten seviye patlaması
+        PlayerShooting shooting = pi.GetComponent<PlayerShooting>();
+        int baseWeaponDamage = shooting != null ? Mathf.Max(1, shooting.baseDamage + shooting.extraDamage) : 15;
+        int blastDamage = Mathf.Max(1, Mathf.RoundToInt(baseWeaponDamage * levelUpBlastDamageMultiplier * levelsGainedCount));
+
+        Vector2 center = pi.transform.position;
+        if (levelUpBlastRadius > 0.1f)
+        {
+            Collider2D[] hits = Physics2D.OverlapCircleAll(center, levelUpBlastRadius);
+            HashSet<EnemyHealth> damagedEnemies = new HashSet<EnemyHealth>();
+
+            for (int i = 0; i < hits.Length; i++)
             {
-                bool p1Leveled = step < levelsGained[0];
-                bool p2Leveled = step < levelsGained[1];
-                LevelUpManager.Instance.EnqueuePlayerLevelUps(p1Leveled, p2Leveled);
+                Collider2D col = hits[i];
+                if (col == null || !col.CompareTag("Enemy")) continue;
+
+                EnemyHealth eh = col.GetComponentInParent<EnemyHealth>();
+                if (eh != null && !damagedEnemies.Contains(eh))
+                {
+                    damagedEnemies.Add(eh);
+                    eh.TakeDamage(blastDamage);
+
+                    // Hayatta kalan düşmanları patlama merkezinden uzağa savur
+                    if (eh != null && eh.gameObject != null)
+                    {
+                        EnemyAI ai = eh.GetComponent<EnemyAI>();
+                        if (ai != null && levelUpBlastKnockbackForce > 0f)
+                        {
+                            Vector2 away = ((Vector2)eh.transform.position - center);
+                            Vector2 pushDir = away.sqrMagnitude > 0.001f ? away.normalized : Random.insideUnitCircle.normalized;
+                            ai.ApplyKnockback(pushDir * levelUpBlastKnockbackForce, levelUpBlastKnockbackDuration);
+                        }
+                    }
+                }
             }
+
+            Color blastColor = pi.playerIndex == 0
+                ? new Color(1.00f, 0.84f, 0.24f, 0.95f)
+                : new Color(0.76f, 0.46f, 1.00f, 0.95f);
+            CombatVfxHelper.SpawnExpandingRing(center, levelUpBlastRadius, blastColor, 0.30f, 0.18f);
+
+            if (GameFeelManager.Instance != null)
+            {
+                GameFeelManager.Instance.ShakeCamera(0.14f, 0.12f);
+            }
+        }
+    }
+
+    private bool ShouldFlushStackedLevelsNow()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.currentState != GameManager.GameState.Playing)
+            return false;
+
+        if (ArenaHudController.Instance != null && ArenaHudController.Instance.IsPaused)
+            return false;
+
+        if (MusicManager.Instance == null)
+            return false;
+
+        // Arena şarkısı çalıyorsa yalnızca son 15 saniyeye girildiğinde aç
+        if (MusicManager.Instance.IsWatchingArenaTrack)
+        {
+            float rem = MusicManager.Instance.GetRemainingArenaSeconds();
+            return MusicManager.Instance.TrackProgress01 > 0.05f && rem <= flushLevelUpsRemainingSeconds;
+        }
+
+        // Arena şarkısı tamamlandıysa (Boss aşaması) içeride kalan veya yeni kazanılan level varsa aç
+        return MusicManager.Instance.TrackProgress01 >= 0.99f;
+    }
+
+    private bool HasAnyAlivePlayerWithStackedLevels()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (playerStates[i].stackedLevels > 0 && IsPlayerSlotAlive(i))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool IsPlayerSlotAlive(int slotIndex)
+    {
+        foreach (PlayerInput pi in PlayerInput.all)
+        {
+            if (pi == null || !pi.gameObject.activeInHierarchy || pi.playerIndex != slotIndex) continue;
+            if (!pi.CompareTag("Player")) return false;
+            PlayerHealth ph = pi.GetComponent<PlayerHealth>();
+            return ph == null || !ph.isDead;
+        }
+        return false;
+    }
+
+    private void FlushAlivePlayersStackedLevels()
+    {
+        if (LevelUpManager.Instance == null) return;
+
+        int p1Count = IsPlayerSlotAlive(0) ? playerStates[0].stackedLevels : 0;
+        int p2Count = IsPlayerSlotAlive(1) ? playerStates[1].stackedLevels : 0;
+
+        int maxSteps = Mathf.Max(p1Count, p2Count);
+        if (maxSteps <= 0) return;
+
+        // Kuyruğa aktarılacak sayıları düşür (seçim ekranı boyunca kalan rozet sayısı LevelUpManager üzerinden de gösterilir)
+        playerStates[0].stackedLevels -= p1Count;
+        playerStates[1].stackedLevels -= p2Count;
+        RefreshStackedLevelBadge(0);
+        RefreshStackedLevelBadge(1);
+
+        for (int step = 0; step < maxSteps; step++)
+        {
+            bool p1Step = step < p1Count;
+            bool p2Step = step < p2Count;
+            LevelUpManager.Instance.EnqueuePlayerLevelUps(p1Step, p2Step);
         }
     }
 
@@ -410,7 +585,86 @@ public class TeamExperienceManager : MonoBehaviour
             };
         }
 
+        // 6 Yetenek Slotunun Hemen Altında Biriken Seviye Rozeti (y = -62, row yüksekliği 58'in hemen altı)
+        GameObject stackObj = new GameObject("StackedLevelsBadge");
+        stackObj.transform.SetParent(rowObj.transform, false);
+        RectTransform stackRt = stackObj.AddComponent<RectTransform>();
+        stackRt.anchorMin = new Vector2(0f, 1f);
+        stackRt.anchorMax = new Vector2(1f, 1f);
+        stackRt.pivot = new Vector2(0.5f, 1f);
+        stackRt.anchoredPosition = new Vector2(0f, -62f);
+        stackRt.sizeDelta = new Vector2(0f, 24f);
+
+        Image stackBg = stackObj.AddComponent<Image>();
+        stackBg.color = new Color(0.08f, 0.10f, 0.17f, 0.78f);
+        stackBg.raycastTarget = false;
+
+        GameObject stackTxtObj = new GameObject("StackedText");
+        stackTxtObj.transform.SetParent(stackObj.transform, false);
+        RectTransform stackTxtRt = stackTxtObj.AddComponent<RectTransform>();
+        stackTxtRt.anchorMin = Vector2.zero;
+        stackTxtRt.anchorMax = Vector2.one;
+        stackTxtRt.offsetMin = new Vector2(6f, 0f);
+        stackTxtRt.offsetMax = new Vector2(-6f, 0f);
+
+        TextMeshProUGUI stackTmp = stackTxtObj.AddComponent<TextMeshProUGUI>();
+        stackTmp.alignment = TextAlignmentOptions.Center;
+        stackTmp.fontSize = 13f;
+        stackTmp.fontStyle = FontStyles.Bold;
+        stackTmp.raycastTarget = false;
+        if (TMP_Settings.defaultFontAsset != null) stackTmp.font = TMP_Settings.defaultFontAsset;
+
+        stackedBadgeBgImages[playerIdx] = stackBg;
+        stackedBadgeTexts[playerIdx] = stackTmp;
+        stackedBadgeRects[playerIdx] = stackRt;
+
         return cg;
+    }
+
+    private void UpdateStackedBadgePulses()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (stackedBadgeRects[i] == null) continue;
+
+            if (stackedBadgePulseTimers[i] > 0f)
+            {
+                stackedBadgePulseTimers[i] = Mathf.MoveTowards(stackedBadgePulseTimers[i], 0f, Time.unscaledDeltaTime * 2.4f);
+                float s = 1f + Mathf.Sin(stackedBadgePulseTimers[i] * Mathf.PI) * 0.14f;
+                stackedBadgeRects[i].localScale = new Vector3(s, s, 1f);
+            }
+            else if (stackedBadgeRects[i].localScale != Vector3.one)
+            {
+                stackedBadgeRects[i].localScale = Vector3.one;
+            }
+        }
+    }
+
+    public void RefreshStackedLevelBadge(int playerIndex)
+    {
+        if (playerIndex < 0 || playerIndex >= 2) return;
+        if (stackedBadgeTexts[playerIndex] == null || stackedBadgeBgImages[playerIndex] == null) return;
+
+        int pendingInQueue = LevelUpManager.Instance != null
+            ? LevelUpManager.Instance.GetPendingSelectionCountForPlayer(playerIndex)
+            : 0;
+        int totalPending = Mathf.Max(0, playerStates[playerIndex].stackedLevels) + pendingInQueue;
+
+        if (totalPending > 0)
+        {
+            Color accent = playerIndex == 0
+                ? new Color(0.95f, 0.72f, 0.14f, 0.92f)
+                : new Color(0.68f, 0.36f, 0.96f, 0.92f);
+            stackedBadgeBgImages[playerIndex].color = Color.Lerp(new Color(0.10f, 0.12f, 0.20f, 0.92f), accent, 0.38f);
+            stackedBadgeTexts[playerIndex].color = new Color(1f, 0.95f, 0.65f, 1f);
+            stackedBadgeTexts[playerIndex].text = $"BİRİKEN SEVİYE: +{totalPending}";
+        }
+        else
+        {
+            stackedBadgeBgImages[playerIndex].color = new Color(0.06f, 0.08f, 0.14f, 0.55f);
+            stackedBadgeTexts[playerIndex].color = new Color(0.58f, 0.65f, 0.78f, 0.65f);
+            stackedBadgeTexts[playerIndex].text = "BİRİKEN SEVİYE: 0";
+        }
     }
 
     public void RefreshPlayerSkillSlots(int playerIndex)

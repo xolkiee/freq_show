@@ -670,16 +670,26 @@ public class ArenaHudController : MonoBehaviour
             ? TeamExperienceManager.Instance.GetHudLevelSummary()
             : "LV.1";
 
-        if (remainingSec <= 6f && remainingSec > 0f)
+        if (remainingSec <= 15f && remainingSec > 0f)
         {
-            float blink = (Mathf.Sin(Time.unscaledTime * 12f) + 1f) * 0.5f;
-            Color warnCol = Color.Lerp(new Color(1f, 0.25f, 0.25f, 1f), new Color(1f, 0.85f, 0.2f, 1f), blink);
+            float blink = (Mathf.Sin(Time.unscaledTime * 11f) + 1f) * 0.5f;
+            Color warnCol = Color.Lerp(new Color(1f, 0.28f, 0.28f, 1f), new Color(1f, 0.86f, 0.22f, 1f), blink);
 
             if (trackFillImage != null) trackFillImage.color = warnCol;
             if (trackStatusText != null)
             {
                 trackStatusText.color = warnCol;
-                trackStatusText.text = $"YÜKSEK FREKANS ZİRVESİ — BOSS YAKLAŞIYOR! ({Mathf.CeilToInt(remainingSec)}s)";
+                trackStatusText.text = $"FİNAL YETENEK SEÇİMİ — BOSS YAKLAŞIYOR! ({Mathf.CeilToInt(remainingSec)}s)";
+            }
+        }
+        else if (remainingSec <= 30f && remainingSec > 15f)
+        {
+            Color calmGold = Color.Lerp(new Color(0.25f, 0.92f, 0.72f, 1f), new Color(1f, 0.84f, 0.28f, 1f), 0.55f);
+            if (trackFillImage != null) trackFillImage.color = calmGold;
+            if (trackStatusText != null)
+            {
+                trackStatusText.color = calmGold;
+                trackStatusText.text = $"SPAWN KESİLDİ — SON DALGAYI TEMİZLE! ({Mathf.CeilToInt(remainingSec)}s)";
             }
         }
         else

@@ -28,43 +28,109 @@ public class RangedEchoAI : EnemyAI
     public int bulletCount = 1;
     public float spreadAngle = 15f;
 
-    [Header("FFT (Beat) Senkronizasyonu")]
-    [Tooltip("Açıkken uyarı halkası kapandığında mermiyi sıradaki ilk beat (Kick veya Hi-Hat) vuruşuyla ateşler")]
-    public bool syncShotWithBeat = true;
-    public float maxBeatWaitWindow = 0.32f;
+    [Header("FFT (Snare / Mid) Ortak Senkron Ateşleme")]
+    [Tooltip("Sahadaki tüm Default düşmanlar her kaç Snare/Mid vuruşunda bir AYNI ANDA ateş eder (Örn: 2 veya 4)")]
+    [Min(2)] public int snareBeatsPerVolley = 4;
+    [Tooltip("Yeni doğan düşmanın doğar doğmaz anında mermi atmaması için kısa hazırlık süresi (sn)")]
+    public float spawnWarmupTime = 0.45f;
+    [Tooltip("Uyarı halkasının atıştan önceki daralma süresi (sn)")]
+    public float preFireTelegraphTime = 0.35f;
+
+    // Eski Inspector alanlarıyla uyumluluk için korunur
+    [HideInInspector] public bool syncShotWithBeat = true;
+    [HideInInspector] public float maxBeatWaitWindow = 0.32f;
 
     [Header("Temas Hasarı")]
     public int contactDamage = 12;
     public float contactDamageInterval = 0.75f;
 
-    private float nextAttackTime;
+    private float readyToFireTime;
     private float nextContactDamageTime;
-    private bool isChargingAttack = false;
-    private bool beatReceived = false;
+    private bool isTelegraphing = false;
+    private float telegraphElapsed = 0f;
 
     private void OnEnable()
     {
-        GameEvents.OnKickHit += HandleBeatHit;
-        GameEvents.OnHiHatHit += HandleBeatHit;
+        GameEvents.OnSnareMidBeat += HandleSnareMidBeat;
     }
 
     private void OnDisable()
     {
-        GameEvents.OnKickHit -= HandleBeatHit;
-        GameEvents.OnHiHatHit -= HandleBeatHit;
-    }
-
-    private void HandleBeatHit()
-    {
-        beatReceived = true;
+        GameEvents.OnSnareMidBeat -= HandleSnareMidBeat;
     }
 
     protected override void Start()
     {
         base.Start();
-        nextAttackTime = Time.time + Random.Range(1f, attackCooldown);
+        readyToFireTime = Time.time + spawnWarmupTime;
+
+        if (telegraphRing == null)
+        {
+            telegraphRing = transform.Find("TelegraphRing");
+        }
 
         if (telegraphRing != null)
+        {
+            telegraphRing.gameObject.SetActive(false);
+        }
+    }
+
+    void Update()
+    {
+        if (!isTelegraphing || telegraphRing == null) return;
+
+        telegraphElapsed += Time.deltaTime;
+        float dur = Mathf.Max(0.1f, preFireTelegraphTime);
+        float t = Mathf.Clamp01(telegraphElapsed / dur);
+        telegraphRing.localScale = Vector3.one * Mathf.Lerp(ringStartScale, ringEndScale, t);
+    }
+
+    private void HandleSnareMidBeat(int globalBeatCount)
+    {
+        if (GameManager.Instance == null || GameManager.Instance.currentState != GameManager.GameState.Playing)
+            return;
+
+        if (Time.time < readyToFireTime) return;
+        if (!EnsureValidTarget()) return;
+
+        float distance = Vector2.Distance(transform.position, playerTarget.position);
+        if (distance > maxAttackRange)
+        {
+            StopTelegraphVisual();
+            return;
+        }
+
+        int interval = Mathf.Max(2, snareBeatsPerVolley);
+        int phase = globalBeatCount % interval;
+
+        // Atıştan 1 Snare vuruşu önce sahadaki tüm aktif Default düşmanlar aynı anda uyarı halkası açar
+        if (phase == interval - 1)
+        {
+            StartTelegraphVisual();
+        }
+        else if (phase == 0)
+        {
+            // Tam ortak Snare/Mid vuruşunda sahadaki tüm Default düşmanlar AYNI ANDA ateş eder
+            StopTelegraphVisual();
+            FireBullets();
+        }
+    }
+
+    private void StartTelegraphVisual()
+    {
+        isTelegraphing = true;
+        telegraphElapsed = 0f;
+        if (telegraphRing != null)
+        {
+            telegraphRing.gameObject.SetActive(true);
+            telegraphRing.localScale = Vector3.one * ringStartScale;
+        }
+    }
+
+    private void StopTelegraphVisual()
+    {
+        isTelegraphing = false;
+        if (telegraphRing != null && telegraphRing.gameObject.activeSelf)
         {
             telegraphRing.gameObject.SetActive(false);
         }
@@ -91,7 +157,7 @@ public class RangedEchoAI : EnemyAI
         float aimAngle = Mathf.Atan2(toPlayer.y, toPlayer.x) * Mathf.Rad2Deg - 90f;
         rb.rotation = aimAngle;
 
-        // 1. Mesafe Kontrolü (Yaklaş / Sabit Dur / Geri Süzül)
+        // Mesafe Kontrolü (Yaklaş / Sabit Dur / Geri Süzül)
         if (distance > preferredDistance)
         {
             rb.velocity = toPlayer * moveSpeed;
@@ -104,61 +170,6 @@ public class RangedEchoAI : EnemyAI
         {
             rb.velocity = Vector2.zero;
         }
-
-        // 2. Saldırı Zamanı Kontrolü
-        if (!isChargingAttack && Time.time >= nextAttackTime && distance <= maxAttackRange)
-        {
-            StartCoroutine(TelegraphAndShoot());
-        }
-    }
-
-    private IEnumerator TelegraphAndShoot()
-    {
-        isChargingAttack = true;
-
-        if (telegraphRing != null)
-        {
-            telegraphRing.gameObject.SetActive(true);
-            telegraphRing.localScale = Vector3.one * ringStartScale;
-        }
-
-        float elapsed = 0f;
-        while (elapsed < telegraphDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / telegraphDuration);
-
-            if (telegraphRing != null)
-            {
-                float currentScale = Mathf.Lerp(ringStartScale, ringEndScale, t);
-                telegraphRing.localScale = Vector3.one * currentScale;
-            }
-
-            yield return null;
-        }
-
-        // Halka merkeze kapandıktan sonra sıradaki beat vuruşuyla senkron ateşle
-        if (syncShotWithBeat && maxBeatWaitWindow > 0f)
-        {
-            beatReceived = false;
-            float waitElapsed = 0f;
-
-            while (!beatReceived && waitElapsed < maxBeatWaitWindow)
-            {
-                waitElapsed += Time.deltaTime;
-                yield return null;
-            }
-        }
-
-        if (telegraphRing != null)
-        {
-            telegraphRing.gameObject.SetActive(false);
-        }
-
-        FireBullets();
-
-        nextAttackTime = Time.time + attackCooldown;
-        isChargingAttack = false;
     }
 
     private void FireBullets()

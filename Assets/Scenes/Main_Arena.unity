@@ -402,8 +402,8 @@ Transform:
   m_GameObject: {fileID: 83400058}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -375, y: 375, z: 0}
-  m_LocalScale: {x: 250, y: 250, z: 1}
+  m_LocalPosition: {x: -475, y: 475, z: 0}
+  m_LocalScale: {x: 50, y: 50, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -1218,6 +1218,15 @@ MonoBehaviour:
   firstSingleButton: {fileID: 484949265}
   firstCoopP1Button: {fileID: 1176374584}
   firstCoopP2Button: {fileID: 521924133}
+  singleCardSize: {x: 430, y: 92}
+  coopCardSize: {x: 350, y: 88}
+  cardNormalColor: {r: 0.1, g: 0.13, b: 0.22, a: 0.98}
+  cardHighlightedColor: {r: 0.18, g: 0.28, b: 0.48, a: 1}
+  cardSelectedColor: {r: 0.2, g: 0.34, b: 0.58, a: 1}
+  cardPressedColor: {r: 0.12, g: 0.19, b: 0.34, a: 1}
+  cardConfirmedDisabledColor: {r: 0.12, g: 0.42, b: 0.28, a: 0.98}
+  cardDimmedDisabledColor: {r: 0.07, g: 0.08, b: 0.13, a: 0.38}
+  pauseMusicDuringLevelUp: 0
 --- !u!114 &391892471
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1826,59 +1835,80 @@ MonoBehaviour:
   - name: Spawmer
     prefab: {fileID: 2172488294482382104, guid: 14e7fd8d15a89724bacd899bd064413c, type: 3}
     triggerType: 1
-    spawnWeight: 30
-    minGroupCount: 5
-    maxGroupCount: 5
-    spawnCooldown: 2
-    beatsRequired: 7
-    maxActiveCount: 8
+    spawnWeight: 35
+    minGroupCount: 3
+    maxGroupCount: 4
+    spawnCooldown: 0.95
+    beatsRequired: 4
+    maxActiveCount: 15
     triggerInitialized: 1
   - name: Ranged
     prefab: {fileID: 2172488294482382104, guid: 6c99c41402ee05045afd5f9b74281114, type: 3}
     triggerType: 0
-    spawnWeight: 50
+    spawnWeight: 55
     minGroupCount: 1
     maxGroupCount: 1
-    spawnCooldown: 0
-    beatsRequired: 1
-    maxActiveCount: 5
+    spawnCooldown: 1.8
+    beatsRequired: 4
+    maxActiveCount: 6
     triggerInitialized: 1
   - name: Charger
     prefab: {fileID: 2172488294482382104, guid: 6a83a57cde3d52e4bbd51f1013b487ca, type: 3}
     triggerType: 2
-    spawnWeight: 20
+    spawnWeight: 25
     minGroupCount: 1
     maxGroupCount: 1
-    spawnCooldown: 8
-    beatsRequired: 14
+    spawnCooldown: 5.5
+    beatsRequired: 8
     maxActiveCount: 2
     triggerInitialized: 1
-  startDefaultSpawnInterval: 2.8
-  midDefaultSpawnInterval: 2
-  endDefaultSpawnInterval: 1.5
-  baseSpawnInterval: 2.8
-  minSpawnInterval: 1.5
+  - name: PulseTurret
+    prefab: {fileID: 2172488294482382104, guid: e72a93d5142fb6a4cc0753d82f4f76a3, type: 3}
+    triggerType: 0
+    spawnWeight: 35
+    minGroupCount: 1
+    maxGroupCount: 1
+    spawnCooldown: 4.5
+    beatsRequired: 8
+    maxActiveCount: 2
+    triggerInitialized: 1
   spawnOffset: 2
   groupSpreadRadius: 1.5
   arenaWallMargin: 1.5
+  stopSpawningRemainingSeconds: 30
   scaleFftWithMusicProgression: 1
-  swarmerStartCooldown: 2
-  swarmerMidCooldown: 1.4
-  swarmerEndCooldown: 0.9
-  chargerStartCooldown: 8
-  chargerMidCooldown: 6
-  chargerEndCooldown: 4.5
+  phase2UnlockProgress: 0.14
+  phase3UnlockProgress: 0.4
+  phase4PeakProgress: 0.72
+  phase2SwarmerStartMultiplier: 0.7
+  phase4MinMultiplier: 1.2
+  phase4MaxMultiplier: 1.4
+  maxStreakGrooveMultiplier: 1.85
+  continuousEnergyChargePerSec: 0.1
   startEnemyHealthMultiplier: 1
   midEnemyHealthMultiplier: 1.2
   endEnemyHealthMultiplier: 1.35
-  affectTimerBySubBass: 0
-  fftMultiplier: 1
-  maxTempoDensityBonus: 0.12
-  tempoSampleWindow: 4
-  subBassTriggerThreshold: 22
-  sustainedSubBassPulseInterval: 0.5
-  bassBeatDebounce: 0.22
-  trebleBeatDebounce: 0.12
+  soloDefaultBeatsRequired: 6
+  soloDefaultBaseCooldown: 2.4
+  soloDefaultMaxActive: 4
+  soloPulseBeatsRequired: 10
+  soloPulseBaseCooldown: 5.8
+  soloPulseMaxActive: 1
+  soloPulseBaseHealth: 50
+  coopPulseBaseHealth: 60
+  soloSwarmerBeatsRequired: 5
+  soloSwarmerBaseCooldown: 1.35
+  soloSwarmerMaxActive: 10
+  soloChargerBeatsRequired: 12
+  soloChargerBaseCooldown: 8.5
+  soloChargerMaxActive: 1
+  soloChargerBaseHealth: 90
+  coopChargerBaseHealth: 115
+  subBassTriggerThreshold: 20
+  sustainedSubBassPulseInterval: 0.45
+  bassBeatDebounce: 0.16
+  midBeatDebounce: 0.12
+  trebleBeatDebounce: 0.06
 --- !u!4 &570252250
 Transform:
   m_ObjectHideFlags: 0
@@ -2219,9 +2249,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   currentLevel: 1
-  currentExp: 0
-  expToNextLevel: 10
+  minStartingExpThreshold: 55
+  levelGrowthMultiplier: 1.35
+  flatExpIncrement: 25
+  twoPlayerExpMultiplier: 1.75
+  levelUpHealRatio: 0.1
+  levelUpBlastRadius: 4.2
+  levelUpBlastDamageMultiplier: 2
+  levelUpBlastKnockbackForce: 13.5
+  levelUpBlastKnockbackDuration: 0.24
+  flushLevelUpsRemainingSeconds: 15
   teamExpBar: {fileID: 1682438054}
+  expBarSize: {x: 280, y: 26}
+  p1ExpFillColor: {r: 1, g: 0.78, b: 0.22, a: 1}
+  p2ExpFillColor: {r: 0.73, g: 0.42, b: 1, a: 1}
+  downedExpFillColor: {r: 0.42, g: 0.45, b: 0.54, a: 0.7}
+  expBackgroundColor: {r: 0.09, g: 0.07, b: 0.17, a: 0.92}
 --- !u!4 &789100435
 Transform:
   m_ObjectHideFlags: 0
@@ -2269,9 +2312,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   musicSource: {fileID: 794989256}
-  lobbyMusic: {fileID: 8300000, guid: 07b5dc4bba10fab448a800da72bb8a0e, type: 3}
-  arena1Music: {fileID: 8300000, guid: 331ad9769fca7374d98fc2f269358981, type: 3}
-  bossMusic: {fileID: 0}
+  lobbyMusic: {fileID: 8300000, guid: 2a5ed3af4804a5f43b225dbaa20d3bd0, type: 3}
+  arena1Music: {fileID: 8300000, guid: b0cbeb6b1ba989b4fa5274e61e360214, type: 3}
+  bossMusic: {fileID: 8300000, guid: 371c12924fc2a2d4d83b781938e503e0, type: 3}
 --- !u!114 &794989255
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2798,18 +2841,26 @@ MonoBehaviour:
   - 0
   - 0
   subMin: 20
-  subMax: 60
-  subThreshold: 20
-  kickMin: 110
-  kickMax: 180
-  kickThreshold: 35
-  kickCooldown: 0.15
-  includeLowKickBody: 1
-  lowKickBodyMinHz: 70
-  hihatMin: 7500
-  hihatMax: 18000
-  hihatThreshold: 1
-  hihatCooldown: 0.05
+  subMax: 65
+  kickMin: 60
+  kickMax: 175
+  kickPeakRatioThreshold: 0.7
+  kickFluxSensitivity: 1.25
+  kickCooldown: 0.14
+  midMin: 240
+  midMax: 2600
+  midPeakRatioThreshold: 0.7
+  midFluxSensitivity: 1.25
+  midCooldown: 0.15
+  hihatMin: 3600
+  hihatMax: 14000
+  hihatPeakRatioThreshold: 0.7
+  hihatFluxSensitivity: 1.05
+  hihatCooldown: 0.065
+  peakMemoryDecayRate: 0.025
+  bassNoiseGate: 0.0025
+  midNoiseGate: 0.0014
+  trebleNoiseGate: 0.00045
 --- !u!82 &794989256
 AudioSource:
   m_ObjectHideFlags: 0
@@ -3255,7 +3306,7 @@ Transform:
   m_GameObject: {fileID: 826036448}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -375, y: 375, z: 0}
+  m_LocalPosition: {x: -475, y: 475, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3560,6 +3611,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetPlayerIndex: 0
+  barSize: {x: 280, y: 30}
+  p1HealthyColor: {r: 0.17, g: 0.9, b: 0.44, a: 1}
+  p2HealthyColor: {r: 0.16, g: 0.78, b: 1, a: 1}
+  mediumHealthColor: {r: 1, g: 0.65, b: 0.14, a: 1}
+  lowHealthColor: {r: 1, g: 0.18, b: 0.25, a: 1}
+  barBackgroundColor: {r: 0.07, g: 0.09, b: 0.15, a: 0.92}
 --- !u!114 &899693550
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5694,6 +5751,9 @@ MonoBehaviour:
   arenaBounds: {fileID: 83400059}
   lobbyObject: {fileID: 0}
   arenaObject: {fileID: 0}
+  showPortalRing: 1
+  idlePortalColor: {r: 0.25, g: 0.85, b: 1, a: 0.65}
+  waitingTeammateColor: {r: 1, g: 0.78, b: 0.22, a: 0.9}
 --- !u!58 &1771280684
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -6356,6 +6416,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetPlayerIndex: 1
+  barSize: {x: 280, y: 30}
+  p1HealthyColor: {r: 0.17, g: 0.9, b: 0.44, a: 1}
+  p2HealthyColor: {r: 0.16, g: 0.78, b: 1, a: 1}
+  mediumHealthColor: {r: 1, g: 0.65, b: 0.14, a: 1}
+  lowHealthColor: {r: 1, g: 0.18, b: 0.25, a: 1}
+  barBackgroundColor: {r: 0.07, g: 0.09, b: 0.15, a: 0.92}
 --- !u!114 &2037456133
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6712,6 +6778,9 @@ MonoBehaviour:
     poolSize: 100
   - label: Boss
     bulletPrefab: {fileID: 3103807282931333848, guid: 29e37101d70f63043a32e2d7f66c14ec, type: 3}
+    poolSize: 100
+  - label: PulseTurret
+    bulletPrefab: {fileID: 3103807282931333848, guid: d93f82c4031ea5f4bb9642c71e3e85f2, type: 3}
     poolSize: 100
 --- !u!4 &2130425232
 Transform:

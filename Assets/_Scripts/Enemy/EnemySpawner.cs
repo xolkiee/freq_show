@@ -4,9 +4,9 @@ using UnityEngine.InputSystem;
 
 public enum SpawnTriggerType
 {
-    Timer = 0,        // Klasik düşmanlar: Süreye bağlı doğar
-    TrebleHiHat = 1,  // Küçük 5'li sürü (Swarmer): Beat'in tiz (Hi-Hat) vuruşlarıyla doğar
-    Bass = 2          // Ağır hücumcu (Charger): Bas (Kick / Sub-Bass) vuruşlarıyla doğar
+    MidSnare = 0,     // Default & Patern Atıcı (Pulse/Turret): Snare / Mid frekans enerjisi ve vuruşlarıyla doğar
+    TrebleHiHat = 1,  // Küçük sürü (Swarmer): Hi-Hat / Tiz vuruş serileri ve tiz yoğunluğuyla doğar
+    Bass = 2          // Ağır hücumcu (Charger): Kick / Sub-Bass vuruşları ve bas enerjisiyle doğar
 }
 
 [System.Serializable]
@@ -14,30 +14,30 @@ public class EnemySpawnOption
 {
     public string name;
     public GameObject prefab;
-    public SpawnTriggerType triggerType = SpawnTriggerType.Timer;
+    public SpawnTriggerType triggerType = SpawnTriggerType.MidSnare;
 
     [Range(1, 100)]
-    [Tooltip("Aynı tetikleyici grubunda birden fazla düşman tipi varsa seçilme ağırlığı")]
+    [Tooltip("Aynı tetikleyici grubunda birden fazla düşman tipi aynı anda hazırsa seçilme ağırlığı")]
     public int spawnWeight = 50;
 
     [Header("Toplu Doğma (Sürü) Miktarı")]
     [Min(1)] public int minGroupCount = 1;
     [Min(1)] public int maxGroupCount = 1;
 
-    [Header("FFT Ritim Dengesi ve Sınırlar")]
-    [Tooltip("Bu düşman tipinin tekrar doğabilmesi için geçmesi gereken minimum süre (sn)")]
-    [Min(0f)] public float spawnCooldown = 0f;
+    [Header("Ritim Şarjı ve Sınırlar")]
+    [Tooltip("Arka arkaya doğuşlar arasındaki minimum nefes payı (sn)")]
+    [Min(0f)] public float spawnCooldown = 1.8f;
 
-    [Tooltip("Doğmak için gereken FFT vuruş sayısı (Örn: 4 = her 4 tiz/bas vuruşunda bir, ölçüye tam oturur)")]
-    [Min(1)] public int beatsRequired = 1;
+    [Tooltip("Şarj kovasını doldurmak için gereken temel vuruş sayısı")]
+    [Min(1)] public int beatsRequired = 4;
 
     [Tooltip("Sahnede aynı anda bulunabilecek maksimum aktif düşman sayısı (0 = sınırsız)")]
-    [Min(0)] public int maxActiveCount = 0;
+    [Min(0)] public int maxActiveCount = 6;
 
-    // Sahnedeki mevcut kayıtları tek seferlik otomatik eşleştirmek için kullanılır; sonrasında Inspector ayarlarını ezmez
     [HideInInspector] public bool triggerInitialized;
 
     [System.NonSerialized] public float nextAllowedSpawnTime;
+    [System.NonSerialized] public float spawnCharge;
     [System.NonSerialized] public int currentBeatCount;
     [System.NonSerialized] public List<GameObject> activeInstances = new List<GameObject>();
 
@@ -72,185 +72,307 @@ public class EnemySpawnOption
     }
 }
 
+/// <summary>
+/// Hibrit Ritim Şarj Kovası (Onset + Groove Streak + Canlı Bant Enerjisi) tabanlı düşman üretici.
+/// Cooldown sırasında gelen vuruşları çöpe atmaz, şarj kovasında biriktirir; arka arkaya seri
+/// hi-hat / snare / kick sekanslarında Groove çarpanıyla müzikle orantılı yoğunluk üretir.
+/// </summary>
 public class EnemySpawner : MonoBehaviour
 {
-    [Header("Çoklu Düşman Listesi")]
+    [Header("Çoklu Düşman Listesi (Tümü Müzik Enerjisi & Onset Bağlantılı)")]
     public List<EnemySpawnOption> enemyTypes = new List<EnemySpawnOption>();
 
-    [Header("Klasik (Timer / Default) Üretim Ayarları (Şarkı Oranına Göre: Baş -> Orta -> Son)")]
-    public float startDefaultSpawnInterval = 2.8f;
-    public float midDefaultSpawnInterval = 2.0f;
-    public float endDefaultSpawnInterval = 1.5f;
-    [HideInInspector] public float baseSpawnInterval = 2.8f;
-    [HideInInspector] public float minSpawnInterval = 1.5f;
+    [Header("Konum ve Sürü Yayılım Ayarları")]
     public float spawnOffset = 2f;
     public float groupSpreadRadius = 1.5f;
-
     [Tooltip("Arena duvarlarının dışına düşman doğmasını önlemek için sınırdan bırakılacak iç pay")]
     public float arenaWallMargin = 1.5f;
 
-    [Header("Şarkı İlerlemesine Göre Cooldown ve Can Çarpanları (0% Baş -> 50% Orta -> 100% Son)")]
-    [Tooltip("Açıkken tüm düşmanların cooldown, doğma aralığı ve can çarpanları şarkının %0 -> %100 ilerleme oranına göre yükselir")]
+    [Header("Son 30 Saniye Spawn Kesme Ayarı")]
+    [Tooltip("Arena müziğinin bitimine bu kadar saniye kaldığında yeni düşman doğması tamamen kesilir")]
+    public float stopSpawningRemainingSeconds = 30f;
+
+    [Header("4 Evreli Şarkı İlerleme ve Spawn Çarpanları (%0 -> %100)")]
     public bool scaleFftWithMusicProgression = true;
 
-    [Tooltip("Swarmer (Hi-Hat) Cooldown Eğrisi: 2.0 sn -> 1.4 sn -> 0.9 sn")]
-    public float swarmerStartCooldown = 2.0f;
-    public float swarmerMidCooldown = 1.4f;
-    public float swarmerEndCooldown = 0.9f;
+    [Tooltip("Evre 1 -> Evre 2 geçiş oranı (%14: Kısa ısınma sonrası Swarmer 0.7x ile açılır)")]
+    [Range(0.05f, 0.35f)] public float phase2UnlockProgress = 0.14f;
 
-    [Tooltip("Ağır / Charger (Bass) Cooldown Eğrisi: 8.0 sn -> 6.0 sn -> 4.5 sn")]
-    public float chargerStartCooldown = 8.0f;
-    public float chargerMidCooldown = 6.0f;
-    public float chargerEndCooldown = 4.5f;
+    [Tooltip("Evre 2 -> Evre 3 geçiş oranı (%40: Charger ve 4. düşman Pulse/Turret açılır)")]
+    [Range(0.20f, 0.65f)] public float phase3UnlockProgress = 0.40f;
 
-    [Tooltip("Düşman Can Çarpanı Eğrisi: 1.0x -> 1.2x -> 1.35x")]
+    [Tooltip("Evre 3 -> Evre 4 (Zirve) geçiş oranı (%72: Tüm çarpanlar 1.2x - 1.4x olur)")]
+    [Range(0.50f, 0.92f)] public float phase4PeakProgress = 0.72f;
+
+    public float phase2SwarmerStartMultiplier = 0.70f;
+    public float phase4MinMultiplier = 1.20f;
+    public float phase4MaxMultiplier = 1.40f;
+
+    [Header("Seri Vuruş (Groove) & Tepe Enerji Desteği")]
+    [Tooltip("Arka arkaya seri hi-hat/snare/kick vurduğunda şarj dolumunun ne kadar hızlanacağı (1.85 = +%85 daha seri spawn)")]
+    [Range(1.0f, 2.5f)] public float maxStreakGrooveMultiplier = 1.85f;
+    [Tooltip("Yalnızca bant enerjisi %70 tepe eşiğini aştığında (çok yoğun davul/drop anlarında) eklenecek hafif destek şarjı")]
+    [Range(0f, 0.4f)] public float continuousEnergyChargePerSec = 0.10f;
+
+    [Header("Düşman Can Çarpanı Eğrisi (1.0x -> 1.2x -> 1.35x)")]
     public float startEnemyHealthMultiplier = 1.0f;
     public float midEnemyHealthMultiplier = 1.2f;
     public float endEnemyHealthMultiplier = 1.35f;
 
     [Header("Single Player (1 Oyuncu) vs Co-op (2 Oyuncu) Ayarları")]
-    [Tooltip("Tek oyuncuda Swarmer: 11 hi-hat / 3.4 sn CD / Max 5")]
-    public int soloSwarmerBeatsRequired = 11;
-    public float soloSwarmerStartCooldown = 3.4f;
-    public int soloSwarmerMaxActive = 5;
+    [Tooltip("Tek oyuncuda Default (Mid/Snare)")]
+    public int soloDefaultBeatsRequired = 6;
+    public float soloDefaultBaseCooldown = 2.4f;
+    public int soloDefaultMaxActive = 4;
 
-    [Tooltip("Tek oyuncuda Default: 4.5 sn aralık / Max 3")]
-    public float soloDefaultStartInterval = 4.5f;
-    public int soloDefaultMaxActive = 3;
+    [Tooltip("Tek oyuncuda Pulse/Turret (Mid/Snare - 4. Düşman)")]
+    public int soloPulseBeatsRequired = 10;
+    public float soloPulseBaseCooldown = 5.8f;
+    public int soloPulseMaxActive = 1;
+    public int soloPulseBaseHealth = 50;
+    public int coopPulseBaseHealth = 60;
 
-    [Tooltip("Tek oyuncuda Ağır/Charger: 20 bass / 12.0 sn CD / Max 1 / 90 Can")]
-    public int soloChargerBeatsRequired = 20;
-    public float soloChargerStartCooldown = 12.0f;
+    [Tooltip("Tek oyuncuda Swarmer (Hi-Hat): 3'lü çevik gruplar halinde arka arkaya akabilmesi için tavan 10")]
+    public int soloSwarmerBeatsRequired = 5;
+    public float soloSwarmerBaseCooldown = 1.35f;
+    public int soloSwarmerMaxActive = 10;
+
+    [Tooltip("Tek oyuncuda Ağır/Charger (Bass)")]
+    public int soloChargerBeatsRequired = 12;
+    public float soloChargerBaseCooldown = 8.5f;
     public int soloChargerMaxActive = 1;
     public int soloChargerBaseHealth = 90;
     public int coopChargerBaseHealth = 115;
 
-    [Header("FFT (Müzik) Algılama Ayarları")]
-    [Tooltip("Kapalıyken klasik (Timer) düşmanlar tamamen şarkı ilerleme oranına bağlı kalır, anlık Sub-Bass dalgasından etkilenmez.")]
-    public bool affectTimerBySubBass = false;
-    public float fftMultiplier = 1f;
-    [Tooltip("Müziğin anlık ritmi hızlandıkça eklenen hafif vuruş yoğunluğu bonusu")]
-    [Range(0f, 0.35f)] public float maxTempoDensityBonus = 0.12f;
-    public float tempoSampleWindow = 4f;
+    [Header("Sub-Bass ve Debounce Ayarları")]
+    public float subBassTriggerThreshold = 20f;
+    public float sustainedSubBassPulseInterval = 0.45f;
+    public float bassBeatDebounce = 0.16f;
+    public float midBeatDebounce = 0.12f;
+    public float trebleBeatDebounce = 0.06f;
 
-    [Tooltip("Sub-Bass (20-60Hz) şiddeti bu değeri aştığında bas darbesi olarak sayılır (Kick vuruşlarına ek olarak)")]
-    public float subBassTriggerThreshold = 22f;
-
-    [Tooltip("Uzun süren kesintisiz Sub-Bass uğultularında kaç saniyede bir bas vuruşu üretileceği")]
-    public float sustainedSubBassPulseInterval = 0.5f;
-
-    [Tooltip("Kick ve Sub-Bass aynı anda vurduğunda çift sayımı önleyen minimum aralık (sn)")]
-    public float bassBeatDebounce = 0.22f;
-
-    [Tooltip("Çok hızlı hi-hat sekanslarında aynı vuruşun üst üste çift sayılmasını önleyen aralık (sn)")]
-    public float trebleBeatDebounce = 0.12f;
-
-    private float nextSpawnTime;
     private float nextBassBeatAllowedTime;
+    private float nextMidBeatAllowedTime;
     private float nextTrebleBeatAllowedTime;
     private float nextSustainedSubPulseTime;
     private bool wasSubBassAboveThreshold;
     private Camera mainCam;
 
-    private readonly List<int> validSpawnEdges = new List<int>(4);
-    private readonly List<EnemySpawnOption> candidateBuffer = new List<EnemySpawnOption>();
-    private readonly Queue<float> recentBeatTimestamps = new Queue<float>();
+    private float liveBassActivity01;
+    private float liveMidActivity01;
+    private float liveTrebleActivity01;
 
+    private readonly Queue<float> recentMidHits = new Queue<float>();
+    private readonly Queue<float> recentTrebleHits = new Queue<float>();
+    private readonly Queue<float> recentBassHits = new Queue<float>();
+
+    private readonly List<int> validSpawnEdges = new List<int>(4);
+    private readonly List<EnemySpawnOption> readyBuffer = new List<EnemySpawnOption>();
+
+    public int CurrentArenaPhase { get; private set; } = 1;
     public float CurrentFftSpawnRateMultiplier { get; private set; } = 1f;
     public float CurrentEnemyHealthMultiplier { get; private set; } = 1f;
 
     void OnValidate()
     {
-        AutoConfigureLegacyOptions();
+        AutoConfigureOptions();
     }
 
     void Awake()
     {
-        AutoConfigureLegacyOptions();
+        AutoConfigureOptions();
+        EnforceBalancedOptionDefaults();
         ResetRuntimeCounters();
     }
 
     void OnEnable()
     {
+        GameEvents.OnSnareMidHit += HandleMidSnareBeat;
         GameEvents.OnHiHatHit += HandleTrebleBeat;
         GameEvents.OnKickHit += HandleKickBassBeat;
         GameEvents.OnSubIntensity += HandleSubBassIntensity;
+        GameEvents.OnBandActivity += HandleBandActivity;
     }
 
     void OnDisable()
     {
+        GameEvents.OnSnareMidHit -= HandleMidSnareBeat;
         GameEvents.OnHiHatHit -= HandleTrebleBeat;
         GameEvents.OnKickHit -= HandleKickBassBeat;
         GameEvents.OnSubIntensity -= HandleSubBassIntensity;
+        GameEvents.OnBandActivity -= HandleBandActivity;
     }
 
     void Start()
     {
         mainCam = Camera.main;
-        nextSpawnTime = Time.time + GetCurrentSpawnInterval();
         CollectibleManager.EnsureInstance();
     }
 
     void Update()
     {
-        if (!IsSpawningAllowed()) return;
+        if (!IsSpawningAllowed() || enemyTypes == null || enemyTypes.Count == 0)
+            return;
 
-        // Klasik (Timer / Default) düşmanlar şarkı ilerleme oranına göre (2.8 sn -> 2.0 sn -> 1.5 sn) doğar
-        if (Time.time >= nextSpawnTime)
+        float trackProgress = GetCurrentTrackProgress01();
+        float dt = Time.deltaTime;
+
+        // 1. Yoğun şarkı kısımlarında aktif frekans bantlarının sürekli enerjisi şarj kovalarını besler
+        // (İlgili frekans gerçekten sustuğunda activity01 = 0 olduğu için hiçbir şarj eklenmez)
+        if (continuousEnergyChargePerSec > 0f)
         {
-            SpawnTimerEnemy();
-            nextSpawnTime = Time.time + GetCurrentSpawnInterval();
+            for (int i = 0; i < enemyTypes.Count; i++)
+            {
+                EnemySpawnOption opt = enemyTypes[i];
+                if (opt == null || opt.prefab == null) continue;
+
+                float phaseMult = EvaluatePhaseSpawnMultiplier(opt, trackProgress);
+                if (phaseMult <= 0.001f)
+                {
+                    opt.spawnCharge = 0f;
+                    continue;
+                }
+
+                float bandAct = GetChannelActivity01(opt.triggerType);
+                // Normal melodi (%30-%65) sırasında kendi kendine şarj dolmasın; yalnızca %72+ tepe yoğunluğunda destek versin
+                if (bandAct >= 0.72f)
+                {
+                    float energyFlow = ((bandAct - 0.72f) / 0.28f) * continuousEnergyChargePerSec * phaseMult * dt;
+                    opt.spawnCharge = Mathf.Min(1.35f, opt.spawnCharge + energyFlow);
+                }
+            }
+        }
+
+        // 2. Şarjı dolmuş (>= 1.0) ve kısa nefes süresi (cooldown) bitmiş düşmanları hemen sahaya sür
+        TryFlushReadyOptions(SpawnTriggerType.MidSnare, trackProgress);
+        TryFlushReadyOptions(SpawnTriggerType.TrebleHiHat, trackProgress);
+        TryFlushReadyOptions(SpawnTriggerType.Bass, trackProgress);
+    }
+
+    private void HandleBandActivity(float bass01, float mid01, float treble01)
+    {
+        liveBassActivity01 = bass01;
+        liveMidActivity01 = mid01;
+        liveTrebleActivity01 = treble01;
+    }
+
+    private float GetChannelActivity01(SpawnTriggerType type)
+    {
+        switch (type)
+        {
+            case SpawnTriggerType.TrebleHiHat: return liveTrebleActivity01;
+            case SpawnTriggerType.Bass:        return liveBassActivity01;
+            default:                           return liveMidActivity01;
         }
     }
 
     private bool IsSpawningAllowed()
     {
-        return GameManager.Instance != null && GameManager.Instance.currentState == GameManager.GameState.Playing;
+        if (GameManager.Instance == null || GameManager.Instance.currentState != GameManager.GameState.Playing)
+            return false;
+
+        // Arena müziğinin son 30 saniyesinde düşman spawnı tamamen kesilir
+        if (MusicManager.Instance != null && MusicManager.Instance.IsWatchingArenaTrack)
+        {
+            if (MusicManager.Instance.TrackProgress01 > 0.05f &&
+                MusicManager.Instance.GetRemainingArenaSeconds() <= stopSpawningRemainingSeconds)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
-    /// <summary>
-    /// Mevcut sahne verisindeki düşman prefab'larını referans kaybı yaşatmadan tek seferlik FFT kanallarına eşler.
-    /// Eşleme yapıldıktan sonra (triggerInitialized = true) Inspector üzerinden yapılan manuel ayarlara dokunmaz.
-    /// </summary>
-    private void AutoConfigureLegacyOptions()
+    private static bool IsPulseTurret(EnemySpawnOption option)
+    {
+        return option != null && option.prefab != null && option.prefab.GetComponent<PulseTurretAI>() != null;
+    }
+
+    private void AutoConfigureOptions()
     {
         if (enemyTypes == null) return;
 
         foreach (EnemySpawnOption option in enemyTypes)
         {
-            if (option == null || option.triggerInitialized || option.prefab == null)
+            if (option == null || option.prefab == null)
                 continue;
 
             if (option.prefab.GetComponent<SwarmerAI>() != null)
             {
-                // Küçük ve 5'li sürü düşmanı -> Tiz (Hi-Hat): Her 6-8 vuruşta bir, 2.0s min cooldown, aynı anda max 8
                 option.triggerType = SpawnTriggerType.TrebleHiHat;
-                option.minGroupCount = 5;
-                option.maxGroupCount = 5;
-                option.spawnCooldown = 2.0f;
-                option.beatsRequired = 7;
-                option.maxActiveCount = 8;
+                if (!option.triggerInitialized)
+                {
+                    option.minGroupCount = 3;
+                    option.maxGroupCount = 4;
+                    option.spawnCooldown = 0.95f;
+                    option.beatsRequired = 4;
+                    option.maxActiveCount = 15;
+                    option.triggerInitialized = true;
+                }
             }
             else if (option.prefab.GetComponent<ChargerAI>() != null)
             {
-                // Ağır hücum düşmanı -> Bas (Kick + Sub-Bass): Her 12-16 bas vuruşunda bir, 8.0s min cooldown, aynı anda max 2
                 option.triggerType = SpawnTriggerType.Bass;
-                option.minGroupCount = 1;
-                option.maxGroupCount = 1;
-                option.spawnCooldown = 8.0f;
-                option.beatsRequired = 14;
-                option.maxActiveCount = 2;
+                if (!option.triggerInitialized)
+                {
+                    option.minGroupCount = 1;
+                    option.maxGroupCount = 1;
+                    option.spawnCooldown = 5.5f;
+                    option.beatsRequired = 8;
+                    option.maxActiveCount = 2;
+                    option.triggerInitialized = true;
+                }
+            }
+            else if (option.prefab.GetComponent<PulseTurretAI>() != null)
+            {
+                option.triggerType = SpawnTriggerType.MidSnare;
+                if (!option.triggerInitialized)
+                {
+                    option.minGroupCount = 1;
+                    option.maxGroupCount = 1;
+                    option.spawnCooldown = 4.5f;
+                    option.beatsRequired = 8;
+                    option.maxActiveCount = 2;
+                    option.triggerInitialized = true;
+                }
             }
             else
             {
-                // Klasik / Default düşmanlar -> Süre tabanlı (2.8s -> 1.5s), aynı anda max 5
-                option.triggerType = SpawnTriggerType.Timer;
-                option.spawnCooldown = 0f;
-                option.beatsRequired = 1;
-                option.maxActiveCount = 5;
+                option.triggerType = SpawnTriggerType.MidSnare;
+                if (!option.triggerInitialized)
+                {
+                    option.minGroupCount = 1;
+                    option.maxGroupCount = 1;
+                    option.spawnCooldown = 1.8f;
+                    option.beatsRequired = 4;
+                    option.maxActiveCount = 6;
+                    option.triggerInitialized = true;
+                }
             }
+        }
+    }
 
-            option.triggerInitialized = true;
+    private void EnforceBalancedOptionDefaults()
+    {
+        if (enemyTypes == null) return;
+
+        // Sahnede tek doğuşta tavanı kilitleyen eski Swarmer (5 grup / 8 max) ayarı varsa akıcı dalga moduna güncelle
+        foreach (EnemySpawnOption option in enemyTypes)
+        {
+            if (option == null || option.prefab == null) continue;
+
+            if (option.prefab.GetComponent<SwarmerAI>() != null)
+            {
+                if (option.maxActiveCount <= 8 && option.minGroupCount >= 5)
+                {
+                    option.minGroupCount = 3;
+                    option.maxGroupCount = 4;
+                    option.maxActiveCount = 15;
+                    option.beatsRequired = 4;
+                    option.spawnCooldown = 0.95f;
+                }
+            }
         }
     }
 
@@ -262,23 +384,36 @@ public class EnemySpawner : MonoBehaviour
         {
             if (option == null) continue;
             option.nextAllowedSpawnTime = 0f;
+            option.spawnCharge = 0f;
             option.currentBeatCount = 0;
             option.activeInstances = new List<GameObject>();
         }
     }
 
-    // --- 1. TİZ FREKANS (HI-HAT) -> KÜÇÜK 5'Lİ DÜŞMANLAR ---
+    // --- 1. ORTA FREKANS (SNARE / MID) -> DEFAULT & PATERN ATICI (PULSE / TURRET) ---
+    private void HandleMidSnareBeat()
+    {
+        if (!IsSpawningAllowed()) return;
+        if (Time.time < nextMidBeatAllowedTime) return;
+
+        nextMidBeatAllowedTime = Time.time + midBeatDebounce;
+        float groove = RecordChannelStreakAndGetGroove(recentMidHits, 1.5f, 5f);
+        AddBeatChargeToChannel(SpawnTriggerType.MidSnare, groove);
+    }
+
+    // --- 2. TİZ FREKANS (HI-HAT) -> KÜÇÜK SÜRÜ DÜŞMANLARI (SWARMER) ---
     private void HandleTrebleBeat()
     {
         if (!IsSpawningAllowed()) return;
         if (Time.time < nextTrebleBeatAllowedTime) return;
 
         nextTrebleBeatAllowedTime = Time.time + trebleBeatDebounce;
-        RecordMusicalBeatSample();
-        ProcessBeatTriggeredGroup(SpawnTriggerType.TrebleHiHat);
+        // Hi-Hat arka arkaya hızlı vurduğunda (1.2 sn içinde 3..7 vuruş) groove çarpanı hızla yükselir!
+        float groove = RecordChannelStreakAndGetGroove(recentTrebleHits, 1.25f, 6f);
+        AddBeatChargeToChannel(SpawnTriggerType.TrebleHiHat, groove);
     }
 
-    // --- 2. BAS FREKANS (KICK + SUB-BASS) -> AĞIR SALDIRGAN DÜŞMANLAR ---
+    // --- 3. BAS FREKANS (KICK + SUB-BASS) -> AĞIR SALDIRGAN DÜŞMANLAR (CHARGER) ---
     private void HandleKickBassBeat()
     {
         RegisterBassBeat();
@@ -286,15 +421,6 @@ public class EnemySpawner : MonoBehaviour
 
     private void HandleSubBassIntensity(float intensity)
     {
-        if (affectTimerBySubBass)
-        {
-            fftMultiplier = Mathf.Clamp(1f - (intensity / 100f), 0.2f, 1f);
-        }
-        else
-        {
-            fftMultiplier = 1f;
-        }
-
         if (!IsSpawningAllowed())
         {
             wasSubBassAboveThreshold = false;
@@ -304,7 +430,6 @@ public class EnemySpawner : MonoBehaviour
         bool isAbove = intensity >= subBassTriggerThreshold;
         if (isAbove)
         {
-            // Sub-Bass yeni patladığında (rising edge) veya güçlü bas uğultusu devam ederken ritmik bas vuruşu üret
             if (!wasSubBassAboveThreshold || Time.time >= nextSustainedSubPulseTime)
             {
                 nextSustainedSubPulseTime = Time.time + sustainedSubBassPulseInterval;
@@ -321,19 +446,103 @@ public class EnemySpawner : MonoBehaviour
         if (Time.time < nextBassBeatAllowedTime) return;
 
         nextBassBeatAllowedTime = Time.time + bassBeatDebounce;
-        RecordMusicalBeatSample();
-        ProcessBeatTriggeredGroup(SpawnTriggerType.Bass);
+        float groove = RecordChannelStreakAndGetGroove(recentBassHits, 1.8f, 5f);
+        AddBeatChargeToChannel(SpawnTriggerType.Bass, groove);
     }
 
-    private void RecordMusicalBeatSample()
+    private float RecordChannelStreakAndGetGroove(Queue<float> hitQueue, float windowSec, float fullStreakHits)
     {
         float now = Time.time;
-        recentBeatTimestamps.Enqueue(now);
+        hitQueue.Enqueue(now);
 
-        float window = Mathf.Max(1f, tempoSampleWindow);
-        while (recentBeatTimestamps.Count > 0 && now - recentBeatTimestamps.Peek() > window)
+        while (hitQueue.Count > 0 && now - hitQueue.Peek() > windowSec)
         {
-            recentBeatTimestamps.Dequeue();
+            hitQueue.Dequeue();
+        }
+
+        // Tek vuruşta 1.0x; arka arkaya seri vuruşlarda maxStreakGrooveMultiplier'a (1.85x) çıkar
+        float streak01 = Mathf.Clamp01((hitQueue.Count - 1f) / Mathf.Max(1f, fullStreakHits - 1f));
+        return Mathf.Lerp(1.0f, maxStreakGrooveMultiplier, streak01);
+    }
+
+    private void AddBeatChargeToChannel(SpawnTriggerType targetTrigger, float grooveMultiplier)
+    {
+        if (enemyTypes == null || enemyTypes.Count == 0) return;
+
+        float trackProgress = GetCurrentTrackProgress01();
+
+        for (int i = 0; i < enemyTypes.Count; i++)
+        {
+            EnemySpawnOption option = enemyTypes[i];
+            if (option == null || option.prefab == null || option.triggerType != targetTrigger)
+                continue;
+
+            float phaseMult = EvaluatePhaseSpawnMultiplier(option, trackProgress);
+            if (phaseMult <= 0.001f)
+            {
+                option.spawnCharge = 0f;
+                continue;
+            }
+
+            // Kapasite tamamen doluysa şarjı 0.95'te hazır beklet ki sahada yer açıldığı ilk vuruşta anında doğsun
+            int cap = GetEffectiveMaxActive(option);
+            if (!option.HasCapacityForGroup(cap))
+            {
+                option.spawnCharge = Mathf.Min(option.spawnCharge, 0.92f);
+                continue;
+            }
+
+            int baseBeats = Mathf.Max(1, GetEffectiveBaseBeatsRequired(option));
+            float liveRate = phaseMult * grooveMultiplier;
+            CurrentFftSpawnRateMultiplier = liveRate;
+
+            // Cooldown'da olsa bile vuruş çöpe gitmez, kovayı doldurur!
+            float chargeStep = liveRate / baseBeats;
+            option.spawnCharge = Mathf.Min(1.35f, option.spawnCharge + chargeStep);
+        }
+
+        TryFlushReadyOptions(targetTrigger, trackProgress, grooveMultiplier);
+    }
+
+    private void TryFlushReadyOptions(SpawnTriggerType targetTrigger, float trackProgress, float grooveMultiplier = 1f)
+    {
+        readyBuffer.Clear();
+
+        for (int i = 0; i < enemyTypes.Count; i++)
+        {
+            EnemySpawnOption option = enemyTypes[i];
+            if (option == null || option.prefab == null || option.triggerType != targetTrigger)
+                continue;
+
+            if (option.spawnCharge < 1.0f)
+                continue;
+
+            if (!option.IsOffCooldown())
+                continue;
+
+            int cap = GetEffectiveMaxActive(option);
+            if (!option.HasCapacityForGroup(cap))
+                continue;
+
+            readyBuffer.Add(option);
+        }
+
+        if (readyBuffer.Count == 0) return;
+
+        EnemySpawnOption selected = GetWeightedRandomFromList(readyBuffer);
+        if (selected != null)
+        {
+            float phaseMult = Mathf.Max(0.35f, EvaluatePhaseSpawnMultiplier(selected, trackProgress));
+            // Seri vuruş (groove) devam ederken bekleme süresi de akıcı biçimde kısalır
+            float cooldownSpeedup = phaseMult * Mathf.Lerp(1f, grooveMultiplier, 0.65f);
+
+            SpawnOptionOutsideCamera(selected, GetEffectiveMaxActive(selected));
+
+            // Taşan şarjı sıfırlamak yerine 1.0 düşür (hızlı sekansın ivmesi korunur)
+            selected.spawnCharge = Mathf.Max(0f, selected.spawnCharge - 1.0f);
+
+            float baseCd = GetEffectiveBaseCooldown(selected);
+            selected.nextAllowedSpawnTime = Time.time + Mathf.Max(0.25f, baseCd / Mathf.Max(0.35f, cooldownSpeedup));
         }
     }
 
@@ -347,10 +556,12 @@ public class EnemySpawner : MonoBehaviour
         if (option == null) return 0;
         if (IsCoopMode()) return option.maxActiveCount;
 
+        if (IsPulseTurret(option)) return soloPulseMaxActive;
+
         switch (option.triggerType)
         {
             case SpawnTriggerType.TrebleHiHat: return soloSwarmerMaxActive;
-            case SpawnTriggerType.Timer:       return soloDefaultMaxActive;
+            case SpawnTriggerType.MidSnare:    return soloDefaultMaxActive;
             case SpawnTriggerType.Bass:        return soloChargerMaxActive;
             default:                           return option.maxActiveCount;
         }
@@ -361,11 +572,30 @@ public class EnemySpawner : MonoBehaviour
         if (option == null) return 1;
         if (IsCoopMode()) return option.beatsRequired;
 
+        if (IsPulseTurret(option)) return soloPulseBeatsRequired;
+
         switch (option.triggerType)
         {
             case SpawnTriggerType.TrebleHiHat: return soloSwarmerBeatsRequired;
+            case SpawnTriggerType.MidSnare:    return soloDefaultBeatsRequired;
             case SpawnTriggerType.Bass:        return soloChargerBeatsRequired;
             default:                           return option.beatsRequired;
+        }
+    }
+
+    private float GetEffectiveBaseCooldown(EnemySpawnOption option)
+    {
+        if (option == null) return 1f;
+        if (IsCoopMode()) return Mathf.Max(0.2f, option.spawnCooldown);
+
+        if (IsPulseTurret(option)) return soloPulseBaseCooldown;
+
+        switch (option.triggerType)
+        {
+            case SpawnTriggerType.TrebleHiHat: return soloSwarmerBaseCooldown;
+            case SpawnTriggerType.MidSnare:    return soloDefaultBaseCooldown;
+            case SpawnTriggerType.Bass:        return soloChargerBaseCooldown;
+            default:                           return Mathf.Max(0.2f, option.spawnCooldown);
         }
     }
 
@@ -373,6 +603,15 @@ public class EnemySpawner : MonoBehaviour
     {
         if (MusicManager.Instance != null && MusicManager.Instance.IsWatchingArenaTrack)
         {
+            // 4 evrenin tamamının spawn kesilmeden (son 30 sn öncesi) yaşanabilmesi için aktif spawn süresine normalize et
+            AudioSource src = MusicManager.Instance.musicSource;
+            if (src != null && src.clip != null && src.clip.length > stopSpawningRemainingSeconds + 15f)
+            {
+                float activeWindow = src.clip.length - stopSpawningRemainingSeconds;
+                float elapsed = MusicManager.Instance.TrackProgress01 * src.clip.length;
+                return Mathf.Clamp01(elapsed / activeWindow);
+            }
+
             return Mathf.Clamp01(MusicManager.Instance.TrackProgress01);
         }
         return 0f;
@@ -386,6 +625,62 @@ public class EnemySpawner : MonoBehaviour
             return Mathf.Lerp(startValue, midValue, p * 2f);
         }
         return Mathf.Lerp(midValue, endValue, (p - 0.5f) * 2f);
+    }
+
+    /// <summary>
+    /// 4 Evreli Şarkı İlerleme Tablosu:
+    /// - Evre 1 (Giriş: %0 - %14): Sadece Default (Mid/Snare) aktif (1.0x). Hi-Hat, Bass ve 4. düşman = 0.
+    /// - Evre 2 (Yükseliş: %14 - %40): Swarmer kilidi açılır (0.7x ile başlar -> 1.0x). Bass ve 4. düşman = 0.
+    /// - Evre 3 (İlk Drop & High-Cut: %40 - %72): Ağır (Charger) ve 4. düşman (Pulse/Turret) devreye girer (1.0x -> 1.12x).
+    /// - Evre 4 (Zirve: %72 - %100): Tüm çarpanlar 1.2x -> 1.4x olur.
+    /// </summary>
+    public float EvaluatePhaseSpawnMultiplier(EnemySpawnOption option, float progress01)
+    {
+        if (option == null) return 0f;
+        if (!scaleFftWithMusicProgression)
+        {
+            CurrentArenaPhase = 4;
+            return 1f;
+        }
+
+        float p = Mathf.Clamp01(progress01);
+        float p2 = Mathf.Clamp(phase2UnlockProgress, 0.05f, 0.40f);
+        float p3 = Mathf.Clamp(phase3UnlockProgress, p2 + 0.05f, 0.72f);
+        float p4 = Mathf.Clamp(phase4PeakProgress, p3 + 0.05f, 0.95f);
+
+        bool isPulse = IsPulseTurret(option);
+        bool isSwarmer = option.triggerType == SpawnTriggerType.TrebleHiHat;
+        bool isCharger = option.triggerType == SpawnTriggerType.Bass;
+        bool isDefaultMid = option.triggerType == SpawnTriggerType.MidSnare && !isPulse;
+
+        if (p < p2)
+        {
+            CurrentArenaPhase = 1;
+            return isDefaultMid ? 1.0f : 0f;
+        }
+
+        if (p < p3)
+        {
+            CurrentArenaPhase = 2;
+            float t2 = Mathf.InverseLerp(p2, p3, p);
+            if (isDefaultMid) return Mathf.Lerp(1.0f, 1.08f, t2);
+            if (isSwarmer) return Mathf.Lerp(phase2SwarmerStartMultiplier, 1.05f, t2);
+            return 0f;
+        }
+
+        if (p < p4)
+        {
+            CurrentArenaPhase = 3;
+            float t3 = Mathf.InverseLerp(p3, p4, p);
+            if (isDefaultMid) return Mathf.Lerp(1.08f, 1.15f, t3);
+            if (isSwarmer) return Mathf.Lerp(1.05f, 1.15f, t3);
+            if (isCharger || isPulse) return Mathf.Lerp(1.0f, 1.12f, t3);
+            return 1.0f;
+        }
+
+        CurrentArenaPhase = 4;
+        float t4 = Mathf.InverseLerp(p4, 1f, p);
+        return Mathf.Lerp(phase4MinMultiplier, phase4MaxMultiplier, t4);
     }
 
     public float EvaluateCurrentEnemyHealthMultiplier()
@@ -404,142 +699,6 @@ public class EnemySpawner : MonoBehaviour
             endEnemyHealthMultiplier
         );
         return CurrentEnemyHealthMultiplier;
-    }
-
-    private float GetScaledCooldownForTrigger(SpawnTriggerType triggerType, float baseOptionCooldown, float progress01, out float cooldownAccelerationRatio)
-    {
-        bool isCoop = IsCoopMode();
-
-        if (triggerType == SpawnTriggerType.TrebleHiHat)
-        {
-            float baseRef = Mathf.Max(0.1f, swarmerStartCooldown);
-            float ratio = scaleFftWithMusicProgression
-                ? EvaluateThreeStageProgress(progress01, swarmerStartCooldown, swarmerMidCooldown, swarmerEndCooldown) / baseRef
-                : 1f;
-            cooldownAccelerationRatio = 1f / Mathf.Max(0.2f, ratio);
-            float modeStartCd = isCoop ? (baseOptionCooldown > 0f ? baseOptionCooldown : swarmerStartCooldown) : soloSwarmerStartCooldown;
-            return modeStartCd * ratio;
-        }
-
-        if (triggerType == SpawnTriggerType.Bass)
-        {
-            float baseRef = Mathf.Max(0.1f, chargerStartCooldown);
-            float ratio = scaleFftWithMusicProgression
-                ? EvaluateThreeStageProgress(progress01, chargerStartCooldown, chargerMidCooldown, chargerEndCooldown) / baseRef
-                : 1f;
-            cooldownAccelerationRatio = 1f / Mathf.Max(0.2f, ratio);
-            float modeStartCd = isCoop ? (baseOptionCooldown > 0f ? baseOptionCooldown : chargerStartCooldown) : soloChargerStartCooldown;
-            return modeStartCd * ratio;
-        }
-
-        cooldownAccelerationRatio = 1f;
-        return baseOptionCooldown;
-    }
-
-    private float ComputeTempoBonusMultiplier()
-    {
-        if (!scaleFftWithMusicProgression || maxTempoDensityBonus <= 0f) return 1f;
-
-        float now = Time.time;
-        float window = Mathf.Max(1f, tempoSampleWindow);
-        while (recentBeatTimestamps.Count > 0 && now - recentBeatTimestamps.Peek() > window)
-        {
-            recentBeatTimestamps.Dequeue();
-        }
-
-        float beatsPerSec = recentBeatTimestamps.Count / window;
-        float tempoFactor = Mathf.Clamp01((beatsPerSec - 2.5f) / 6.5f);
-        return 1f + (tempoFactor * maxTempoDensityBonus);
-    }
-
-    private void ProcessBeatTriggeredGroup(SpawnTriggerType targetTrigger)
-    {
-        if (enemyTypes == null || enemyTypes.Count == 0) return;
-
-        float trackProgress = GetCurrentTrackProgress01();
-        float tempoBonus = ComputeTempoBonusMultiplier();
-        candidateBuffer.Clear();
-
-        foreach (EnemySpawnOption option in enemyTypes)
-        {
-            if (option == null || option.prefab == null || option.triggerType != targetTrigger)
-                continue;
-
-            int effectiveCap = GetEffectiveMaxActive(option);
-            if (!option.IsOffCooldown() || !option.HasCapacityForGroup(effectiveCap))
-                continue;
-
-            GetScaledCooldownForTrigger(targetTrigger, option.spawnCooldown, trackProgress, out float accelRatio);
-            float liveRate = accelRatio * tempoBonus;
-            CurrentFftSpawnRateMultiplier = liveRate;
-
-            int baseBeats = GetEffectiveBaseBeatsRequired(option);
-            int effectiveBeatsReq = Mathf.Max(1, Mathf.RoundToInt(baseBeats / Mathf.Max(0.25f, liveRate)));
-            option.currentBeatCount++;
-            if (option.currentBeatCount >= effectiveBeatsReq)
-            {
-                candidateBuffer.Add(option);
-            }
-        }
-
-        if (candidateBuffer.Count == 0) return;
-
-        EnemySpawnOption selected = GetWeightedRandomFromList(candidateBuffer);
-        if (selected != null)
-        {
-            SpawnOptionOutsideCamera(selected, GetEffectiveMaxActive(selected));
-            selected.currentBeatCount = 0;
-
-            float scaledCooldown = GetScaledCooldownForTrigger(targetTrigger, selected.spawnCooldown, trackProgress, out _);
-            selected.nextAllowedSpawnTime = Time.time + Mathf.Max(0.2f, scaledCooldown / tempoBonus);
-        }
-    }
-
-    // --- 3. SÜREYE BAĞLI (TIMER / DEFAULT) -> KLASİK DÜŞMANLAR ---
-    private void SpawnTimerEnemy()
-    {
-        if (enemyTypes == null || enemyTypes.Count == 0) return;
-
-        candidateBuffer.Clear();
-
-        foreach (EnemySpawnOption option in enemyTypes)
-        {
-            if (option == null || option.prefab == null || option.triggerType != SpawnTriggerType.Timer)
-                continue;
-
-            int effectiveCap = GetEffectiveMaxActive(option);
-            if (option.IsOffCooldown() && option.HasCapacityForGroup(effectiveCap))
-            {
-                candidateBuffer.Add(option);
-            }
-        }
-
-        if (candidateBuffer.Count == 0) return;
-
-        EnemySpawnOption selected = GetWeightedRandomFromList(candidateBuffer);
-        if (selected != null)
-        {
-            SpawnOptionOutsideCamera(selected, GetEffectiveMaxActive(selected));
-            if (selected.spawnCooldown > 0f)
-            {
-                selected.nextAllowedSpawnTime = Time.time + selected.spawnCooldown;
-            }
-        }
-    }
-
-    public float GetCurrentSpawnInterval()
-    {
-        float trackProgress = GetCurrentTrackProgress01();
-        float baseCoopStart = Mathf.Max(0.1f, startDefaultSpawnInterval);
-        float progressRatio = scaleFftWithMusicProgression
-            ? EvaluateThreeStageProgress(trackProgress, startDefaultSpawnInterval, midDefaultSpawnInterval, endDefaultSpawnInterval) / baseCoopStart
-            : 1f;
-
-        float modeStartInterval = IsCoopMode() ? startDefaultSpawnInterval : soloDefaultStartInterval;
-        float interval = modeStartInterval * progressRatio;
-
-        float multiplier = affectTimerBySubBass ? fftMultiplier : 1f;
-        return Mathf.Max(0.5f, interval * multiplier);
     }
 
     private EnemySpawnOption GetWeightedRandomFromList(List<EnemySpawnOption> options)
@@ -579,7 +738,6 @@ public class EnemySpawner : MonoBehaviour
         int maxCount = Mathf.Max(minCount, selected.maxGroupCount);
         int count = Random.Range(minCount, maxCount + 1);
 
-        // Aktif limit varsa grup sayısını kalan kapasiteyi aşmayacak şekilde kırp
         int effectiveCap = dynamicMaxCap > 0 ? dynamicMaxCap : selected.maxActiveCount;
         if (effectiveCap > 0)
         {
@@ -599,7 +757,6 @@ public class EnemySpawner : MonoBehaviour
 
             if (count > 1)
             {
-                // 5'li sürülerin collider'larının üst üste binip patlamaması için düzenli halka + hafif sapma
                 float rad = (randomStartAngle + (i * angleStep)) * Mathf.Deg2Rad;
                 Vector2 ringOffset = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * (groupSpreadRadius * 0.75f);
                 Vector2 jitter = Random.insideUnitCircle * (groupSpreadRadius * 0.25f);
@@ -614,9 +771,16 @@ public class EnemySpawner : MonoBehaviour
             if (spawned.TryGetComponent<EnemyHealth>(out EnemyHealth eh))
             {
                 float modeHpRatio = 1f;
-                if (!IsCoopMode() && selected.triggerType == SpawnTriggerType.Bass && coopChargerBaseHealth > 0)
+                if (!IsCoopMode())
                 {
-                    modeHpRatio = (float)soloChargerBaseHealth / coopChargerBaseHealth; // 90 / 115
+                    if (selected.triggerType == SpawnTriggerType.Bass && coopChargerBaseHealth > 0)
+                    {
+                        modeHpRatio = (float)soloChargerBaseHealth / coopChargerBaseHealth;
+                    }
+                    else if (IsPulseTurret(selected) && coopPulseBaseHealth > 0)
+                    {
+                        modeHpRatio = (float)soloPulseBaseHealth / coopPulseBaseHealth;
+                    }
                 }
                 eh.ApplyHealthMultiplier(hpMultiplier * modeHpRatio);
             }
@@ -639,10 +803,10 @@ public class EnemySpawner : MonoBehaviour
         if (arenaBounds != null)
         {
             Bounds b = arenaBounds.bounds;
-            if (camPos.y + camHeight + spawnOffset <= b.max.y - arenaWallMargin) validSpawnEdges.Add(0); // Üst
-            if (camPos.y - camHeight - spawnOffset >= b.min.y + arenaWallMargin) validSpawnEdges.Add(1); // Alt
-            if (camPos.x + camWidth + spawnOffset <= b.max.x - arenaWallMargin) validSpawnEdges.Add(2);  // Sağ
-            if (camPos.x - camWidth - spawnOffset >= b.min.x + arenaWallMargin) validSpawnEdges.Add(3);  // Sol
+            if (camPos.y + camHeight + spawnOffset <= b.max.y - arenaWallMargin) validSpawnEdges.Add(0);
+            if (camPos.y - camHeight - spawnOffset >= b.min.y + arenaWallMargin) validSpawnEdges.Add(1);
+            if (camPos.x + camWidth + spawnOffset <= b.max.x - arenaWallMargin) validSpawnEdges.Add(2);
+            if (camPos.x - camWidth - spawnOffset >= b.min.x + arenaWallMargin) validSpawnEdges.Add(3);
         }
 
         int edge = (validSpawnEdges.Count > 0)

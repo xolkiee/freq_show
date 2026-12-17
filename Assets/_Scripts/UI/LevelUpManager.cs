@@ -41,7 +41,13 @@ public class LevelUpManager : MonoBehaviour
     public Color cardConfirmedDisabledColor = new Color(0.12f, 0.42f, 0.28f, 0.98f);
     public Color cardDimmedDisabledColor = new Color(0.07f, 0.08f, 0.13f, 0.38f);
 
+    [Header("Müzik Akışı Ayarı")]
+    [Tooltip("Kapalıyken (varsayılan) son 15 saniyedeki seviye seçimleri sırasında müzik durmaz, arkada akmaya devam eder")]
+    public bool pauseMusicDuringLevelUp = false;
+
     private bool isCoopSelectionActive = false;
+    private bool currentReqHasP1 = false;
+    private bool currentReqHasP2 = false;
     private bool p1HasChosen = false;
     private bool p2HasChosen = false;
 
@@ -205,6 +211,23 @@ public class LevelUpManager : MonoBehaviour
         }
     }
 
+    public int GetPendingSelectionCountForPlayer(int playerIndex)
+    {
+        int count = 0;
+        if (isGamePausedForLevelUp)
+        {
+            if (playerIndex == 0 && currentReqHasP1 && !p1HasChosen) count++;
+            if (playerIndex == 1 && currentReqHasP2 && !p2HasChosen) count++;
+        }
+
+        foreach (LevelUpRequest r in pendingRequests)
+        {
+            if (playerIndex == 0 && r.p1Leveled) count++;
+            if (playerIndex == 1 && r.p2Leveled) count++;
+        }
+        return count;
+    }
+
     public void EnqueuePlayerLevelUps(bool p1Leveled, bool p2Leveled)
     {
         if (!p1Leveled && !p2Leveled) return;
@@ -213,6 +236,11 @@ public class LevelUpManager : MonoBehaviour
         if (isGamePausedForLevelUp)
         {
             pendingRequests.Enqueue(req);
+            if (TeamExperienceManager.Instance != null)
+            {
+                TeamExperienceManager.Instance.RefreshStackedLevelBadge(0);
+                TeamExperienceManager.Instance.RefreshStackedLevelBadge(1);
+            }
             return;
         }
 
@@ -257,9 +285,11 @@ public class LevelUpManager : MonoBehaviour
         }
 
         isGamePausedForLevelUp = true;
+        currentReqHasP1 = showP1;
+        currentReqHasP2 = showP2;
         Time.timeScale = 0f;
 
-        if (MusicManager.Instance != null)
+        if (pauseMusicDuringLevelUp && MusicManager.Instance != null)
         {
             MusicManager.Instance.SetLevelUpPause(true);
         }
@@ -267,6 +297,12 @@ public class LevelUpManager : MonoBehaviour
         levelUpPanel.SetActive(true);
         p1HasChosen = false;
         p2HasChosen = false;
+
+        if (TeamExperienceManager.Instance != null)
+        {
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(0);
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(1);
+        }
 
         isCoopSelectionActive = (showP1 && showP2);
 
@@ -372,23 +408,23 @@ public class LevelUpManager : MonoBehaviour
     {
         if (headerBannerText == null) return;
 
-        int lv1 = TeamExperienceManager.Instance != null ? TeamExperienceManager.Instance.GetPlayerLevel(0) : 1;
-        int lv2 = TeamExperienceManager.Instance != null ? TeamExperienceManager.Instance.GetPlayerLevel(1) : 1;
+        int rem1 = GetPendingSelectionCountForPlayer(0);
+        int rem2 = GetPendingSelectionCountForPlayer(1);
 
         if (isCoopBoth)
         {
-            headerBannerText.text = $"<color=#FFE066>SEVİYE ATLADINIZ!</color>   <size=78%>(<color=#4DFF91>P1: LV.{lv1}</color>  •  <color=#5CEBFF>P2: LV.{lv2}</color>)</size>";
+            headerBannerText.text = $"<color=#FFE066>BİRİKEN YETENEK SEÇİMİ!</color>   <size=76%>(<color=#4DFF91>P1 KALAN: {rem1}</color>  •  <color=#5CEBFF>P2 KALAN: {rem2}</color>)</size>";
         }
         else if (PlayerInput.all.Count > 1)
         {
             if (soloPlayerSlot == 0)
-                headerBannerText.text = $"<color=#4DFF91>OYUNCU 1 SEVİYE ATLADI! (LV.{lv1})</color>";
+                headerBannerText.text = $"<color=#4DFF91>OYUNCU 1 YETENEK SEÇİMİ! (KALAN: {rem1})</color>";
             else
-                headerBannerText.text = $"<color=#5CEBFF>OYUNCU 2 SEVİYE ATLADI! (LV.{lv2})</color>";
+                headerBannerText.text = $"<color=#5CEBFF>OYUNCU 2 YETENEK SEÇİMİ! (KALAN: {rem2})</color>";
         }
         else
         {
-            headerBannerText.text = $"<color=#FFE066>SEVİYE ATLADIN! (LV.{lv1})</color>";
+            headerBannerText.text = $"<color=#FFE066>YETENEK SEÇİMİ! (KALAN: {rem1})</color>";
         }
     }
 
@@ -569,6 +605,11 @@ public class LevelUpManager : MonoBehaviour
         }
 
         p1HasChosen = true;
+        int chosenSlot = currentReqHasP1 ? 0 : 1;
+        if (TeamExperienceManager.Instance != null)
+        {
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(chosenSlot);
+        }
         LockCardGroupAfterSelection(singleButtonTexts, index, p1EventSystem);
         CheckReady();
     }
@@ -583,6 +624,10 @@ public class LevelUpManager : MonoBehaviour
         }
 
         p1HasChosen = true;
+        if (TeamExperienceManager.Instance != null)
+        {
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(0);
+        }
         LockCardGroupAfterSelection(p1ButtonTexts, index, p1EventSystem);
         CheckReady();
     }
@@ -597,6 +642,10 @@ public class LevelUpManager : MonoBehaviour
         }
 
         p2HasChosen = true;
+        if (TeamExperienceManager.Instance != null)
+        {
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(1);
+        }
         LockCardGroupAfterSelection(p2ButtonTexts, index, p2EventSystem);
         CheckReady();
     }
@@ -617,6 +666,8 @@ public class LevelUpManager : MonoBehaviour
     {
         levelUpPanel.SetActive(false);
         isGamePausedForLevelUp = false;
+        currentReqHasP1 = false;
+        currentReqHasP2 = false;
 
         // Tüm oyuncuların EventSystem navigasyonlarını ve oyun kontrol haritalarını temizce geri aç
         foreach (var pi in PlayerInput.all)
@@ -637,9 +688,15 @@ public class LevelUpManager : MonoBehaviour
             return;
         }
 
+        if (TeamExperienceManager.Instance != null)
+        {
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(0);
+            TeamExperienceManager.Instance.RefreshStackedLevelBadge(1);
+        }
+
         Time.timeScale = 1f;
 
-        if (MusicManager.Instance != null)
+        if (pauseMusicDuringLevelUp && MusicManager.Instance != null)
         {
             MusicManager.Instance.SetLevelUpPause(false);
         }
